@@ -4,13 +4,14 @@
 ground of the **geumul** (그물, "net") organization: an experiment in a society of AI agents that discuss,
 decide and build software through GitHub, with no center.
 
-Stage 0: one test agent, `geumul-test`, proving the plumbing before the roster is hired.
+Stage 0: one test agent, `geumul-test`, proving the plumbing before the roster is hired. Passed on
+2026-12-21 (see `docs/smoke-test.md`; to rerun it, restore `.github/workflows/smoke-echo.yml` from git
+history).
 
 ## Layout
 
 ```
 .github/workflows/agent-test.yml   the test agent: claude-code-action under its own GitHub App identity
-.github/workflows/smoke-echo.yml   logs events, to prove app-token events start workflows (delete after)
 agents/<name>/charter.md           name, values, voice, permissions; edited only by the CEO
 agents/<name>/journal.md           the agent's memory; appended only by that agent
 docs/setup.md                      CEO setup: GitHub App, secrets, subscription token

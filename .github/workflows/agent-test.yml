@@ -81,10 +81,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app-token.outputs.token }}
-          trigger_phrase: "@geumul-test"
-          # Temporary, for the smoke test: Claude's transcript in the (public) run log.
-          show_full_output: true
-          bot_name: ${{ steps.bot.outputs.name }}
+          trigger_phrase: "@geumul-test"          bot_name: ${{ steps.bot.outputs.name }}
           bot_id: ${{ steps.bot.outputs.id }}
           # Non-empty prompt => automation mode (no mention needed, output goes to
           # the run log unless the agent posts it). Empty => tag mode on the comment.
