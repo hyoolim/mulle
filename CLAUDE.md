@@ -58,8 +58,8 @@ repos, and org secrets don't reach private repos (secrets live on madang).
 
 ## Working here
 
-- `./hire` operates on a madang checkout (`../madang`, or `MADANG=`). It commits madang (and pushes) and
-  commits `rolls/` here.
+- `./hire` operates on a madang checkout (`../madang`, or `MADANG=`). It commits and pushes both madang and
+  `rolls/` here (`hyoolim/mulle`, private); `--no-push` skips both pushes.
 - Test changes to `hire` in a throwaway clone of madang with GitHub calls stubbed, before a real run.
 - Never push or create GitHub resources without the CEO's go-ahead; never weaken an agent's limits
   (Workflows permission, loop guard, run caps) without saying so.

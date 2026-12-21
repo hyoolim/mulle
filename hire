@@ -293,7 +293,7 @@ def edit_text(text):
 
 
 def git_commit(repo, paths, message, push):
-    """Commit only these paths in repo (madang or mulle); push madang unless told not to."""
+    """Commit only these paths in repo (madang or mulle); push unless told not to."""
     rel = [str(pathlib.Path(p).resolve().relative_to(repo)) for p in paths]
     existing = [p for p in rel if (repo / p).exists()]  # moved-away paths are already staged by git mv
     subprocess.run(["git", "-C", str(repo), "add", "-A", "--", *existing], check=True)
@@ -319,7 +319,7 @@ def cmd_candidates(argv):
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"the agent's model if hired, default {DEFAULT_MODEL}")
     parser.add_argument("--admin", action="store_true",
                         help="if hired: Administration write (create repos, rulesets), for architects")
-    parser.add_argument("--no-push", action="store_true", help="commit in madang but don't push")
+    parser.add_argument("--no-push", action="store_true", help="commit but don't push")
     args = parser.parse_args(argv)
     if not re.fullmatch(r"claude-[a-z0-9-]+", args.model):
         fail(f"unexpected model id: {args.model}")
@@ -358,7 +358,7 @@ def cmd_candidates(argv):
             print(f"Saved madang/candidates/{name}.md and mulle/rolls/{name}.json.")
     if kept:
         names = ", ".join(p.stem for p in kept)
-        git_commit(ROOT, records, f"chore: roll candidates for {args.role}: {names}", False)
+        git_commit(ROOT, records, f"chore: roll candidates for {args.role}: {names}", not args.no_push)
         git_commit(MADANG, kept, f"chore: candidates for {args.role}: {names}", not args.no_push)
         print("\nHire one with ./hire <name>; pass with ./hire pass <name>.")
     else:
@@ -380,7 +380,7 @@ def cmd_pass(argv):
     subprocess.run(["git", "-C", str(MADANG), "mv", str(source), str(target)], check=True)
     record["status"] = "passed"
     save_roll(record_path, record)
-    git_commit(ROOT, [record_path], f"chore: pass on {args.name}", False)
+    git_commit(ROOT, [record_path], f"chore: pass on {args.name}", not args.no_push)
     git_commit(MADANG, [source, target], f"chore: pass on candidate {args.name}", not args.no_push)
 
 
@@ -390,7 +390,7 @@ def cmd_hire(argv):
         epilog='First write candidates: ./hire candidates --role "tech lead" --count 3',
     )
     parser.add_argument("name", help="a candidate in madang/candidates/<name>.md")
-    parser.add_argument("--no-push", action="store_true", help="commit in madang but don't push")
+    parser.add_argument("--no-push", action="store_true", help="commit but don't push")
     args = parser.parse_args(argv)
     check_madang()
 
@@ -440,7 +440,7 @@ def cmd_hire(argv):
     print(f'\nLast click: install it on {ORG} with "All repositories". Opening {install_url}')
     webbrowser.open(install_url)
 
-    git_commit(ROOT, [record_path], f"chore: hired {name}", False)
+    git_commit(ROOT, [record_path], f"chore: hired {name}", not args.no_push)
     git_commit(MADANG, [source, agent_dir, workflow], f"feat: hire {name} as {meta['role']}", not args.no_push)
     print(
         f"\nSay hello once it's installed:\n"
