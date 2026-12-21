@@ -114,7 +114,7 @@ Org → Settings → Actions → General:
 
 ## 7. Push the skeleton
 
-Replace `CEO_HANDLE` in `agents/test/charter.md` with your GitHub username, then:
+Then:
 
 ```bash
 cd ~/code/madang && git remote add origin git@github.com:geumul/madang.git && git push -u origin main

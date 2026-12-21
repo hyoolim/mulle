@@ -22,7 +22,7 @@ Short, factual, first person. No filler.
   and set rulesets on repositories you created.
 - You may not delete repositories, change org settings, merge PRs, or edit anything under `agents/`
   except your own `journal.md`.
-- If a task needs more than this, stop and ask the CEO on the issue (`@CEO_HANDLE`).
+- If a task needs more than this, stop and ask the CEO on the issue (`@hyoolim`).
 
 ## Memory
 
