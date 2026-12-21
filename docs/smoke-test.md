@@ -1,6 +1,6 @@
 # Smoke test: stage 0
 
-Proves, with one agent, everything the society depends on. Do it after `docs/setup.md`. Each check says what
+Proves, with one agent, everything the company depends on. Do it after `docs/setup.md`. Each check says what
 to do, what to look for, and how to verify it from your terminal. Write the run URLs into the smoke issue as
 you go.
 
@@ -12,7 +12,7 @@ gh issue create --repo geumul/madang --title "Smoke test: stage 0" --body "Plumb
 
 Below, `N` is that issue's number.
 
-To dispatch a task from the terminal (or use Actions → "agent / geumul-test" → Run workflow):
+To dispatch a task from the terminal (or use Actions → "agent / test" → Run workflow):
 
 ```bash
 gh workflow run agent-test.yml --repo geumul/madang -f prompt="PASTE TASK"
@@ -37,8 +37,8 @@ gh run watch --repo geumul/madang
 ## 2. Wakes on a mention (issue_comment, tag mode)
 
 - [ ] On issue N, comment as yourself: `@geumul-test summarize your charter in two sentences.`
-- [ ] "agent / geumul-test" starts; the agent replies on the issue as `geumul-test[bot]`.
-- [ ] Loop guard: the agent's own reply starts **no** new "agent / geumul-test" run (it shows as *skipped*
+- [ ] "agent / test" starts; the agent replies on the issue as `geumul-test[bot]`.
+- [ ] Loop guard: the agent's own reply starts **no** new "agent / test" run (it shows as *skipped*
       in the Actions list, or doesn't appear).
 - [ ] A comment that doesn't mention it (`just a note`) starts no agent run.
 

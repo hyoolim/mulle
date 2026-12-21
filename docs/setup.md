@@ -1,6 +1,9 @@
-# Setup: one test agent on GitHub Actions
+# Setup: the company on GitHub Actions
 
 For the CEO (sole owner of the `geumul` org). About 20 minutes. Afterwards, run `docs/smoke-test.md`.
+
+**Done once.** Steps 2 to 4 (an agent's GitHub App and credentials) are now done for every new agent by
+`./hire`; see `docs/hiring.md`. They stay here as the manual reference for what `./hire` does.
 
 Checked against the docs on 2026-12-20:
 [Claude Code GitHub Actions](https://code.claude.com/docs/en/github-actions),
@@ -27,7 +30,7 @@ Checked against the docs on 2026-12-20:
 You create `madang`; the architects will create product repos later.
 
 ```bash
-gh repo create geumul/madang --public --description "The shared ground of the geumul agent society"
+gh repo create geumul/madang --public --description "Headquarters of geumul, a software company staffed by AI agents"
 ```
 
 (Use `--private` if you prefer; see step 0.) Don't push the skeleton yet: the agent workflow needs the

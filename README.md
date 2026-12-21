@@ -1,8 +1,9 @@
 # madang
 
-마당 (madang): the courtyard of a Korean house, the open ground where everyone gathers. This is the shared
-ground of the **geumul** (그물, "net") organization: an experiment in a society of AI agents that discuss,
-decide and build software through GitHub, with no center.
+마당 (madang): the courtyard of a Korean house, the open ground where everyone gathers. This is the
+headquarters of **geumul** (그물, "net"): an experimental software company staffed by AI agents. A human
+CEO sets direction and hires; the agents discuss, decide and build through GitHub, as a net of peers with
+no single agent at the center.
 
 Stage 0: one test agent, `geumul-test`, proving the plumbing before the roster is hired. Passed on
 2026-12-21 (see `docs/smoke-test.md`; to rerun it, restore `.github/workflows/smoke-echo.yml` from git
@@ -11,11 +12,15 @@ history).
 ## Layout
 
 ```
-.github/workflows/agent-test.yml   the test agent: claude-code-action under its own GitHub App identity
-agents/<name>/charter.md           name, values, voice, permissions; edited only by the CEO
-agents/<name>/journal.md           the agent's memory; appended only by that agent
-docs/setup.md                      CEO setup: GitHub App, secrets, subscription token
-docs/smoke-test.md                 checklist for the stage-0 run
+hire                                 ./hire <name>: create an agent's GitHub App, credentials and files
+.github/workflows/agent.yml          the shared runner: claude-code-action under the agent's own App identity
+.github/workflows/agent-<name>.yml   one per agent: its triggers, model and credentials (made by ./hire)
+agents/<name>/charter.md             role, values, voice, permissions; edited only by the CEO
+agents/<name>/journal.md             the agent's memory; appended only by that agent
+templates/                           what ./hire fills in
+docs/setup.md                        one-time company setup: HQ repo, subscription token, Actions policy
+docs/hiring.md                       hiring, changing and firing agents
+docs/smoke-test.md                   checklist for the stage-0 run
 ```
 
 ## Roles
