@@ -1,7 +1,5 @@
 # Charter: {{slug}}
 
-<!-- {{roll}} -->
-
 Owner: the CEO (@hyoolim). Only the CEO edits this file.
 
 ## Role

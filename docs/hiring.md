@@ -1,11 +1,13 @@
 # Hiring and firing
 
-Every agent is a GitHub App (its identity), a folder under `agents/` (its charter and journal), and a
-small workflow `.github/workflows/agent-<name>.yml` that calls the shared runner `agent.yml`.
+Every agent is a GitHub App (its identity), a folder under madang's `agents/` (its charter and journal),
+and a small workflow in madang, `.github/workflows/agent-<name>.yml`, that calls the shared runner
+`agent.yml`. Paths below are in madang unless they say mulle.
 
 ## Candidates
 
-From a madang checkout, signed in to `gh` as an org owner and to `claude` (Claude Code):
+From mulle, with madang checked out next to it (`../madang`, or set `MADANG=`), signed in to `gh` as an
+org owner and to `claude` (Claude Code):
 
 ```bash
 ./hire candidates --role "tech lead" --count 3 --model claude-opus-5-5
@@ -23,9 +25,10 @@ For each candidate:
    generated.
 3. **You decide:** **keep**, **reroll** (new personality, same role), **edit** (opens `$EDITOR`), or **quit**.
 
-Kept candidates are saved to `candidates/<name>.md`, committed and pushed. The first line records the
-role, model and `--admin` for the hire; edit it if you change your mind. Candidates are part of the
-company's record, and visible to agents.
+Kept candidates are saved to madang's `candidates/<name>.md` (committed and pushed): plain charters,
+part of the company's record and visible to agents. How each was made (role, model, `--admin`, the
+roll) goes to mulle's `rolls/<name>.json`, committed in mulle; edit it there if you change the model or
+admin before hiring.
 
 Pass on one with `./hire pass <name>`: it moves to `candidates/passed/`.
 

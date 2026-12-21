@@ -3,10 +3,13 @@
 
     ./hire candidates --role "tech lead" [--count 3] [--model MODEL] [--admin]
         Roll a personality, have Claude write it up as a charter, keep / reroll / edit.
-        Kept candidates are saved to candidates/<name>.md, committed and pushed.
+        Kept candidates go to madang/candidates/<name>.md (committed and pushed) and their roll,
+        role, model and admin to mulle/rolls/<name>.json (committed here, never in madang).
     ./hire NAME
         Hire candidate NAME: you click "Create GitHub App" (pre-filled from a manifest) and "Install";
         its credentials are stored on madang, and candidates/NAME.md becomes agents/NAME/charter.md.
+
+Runs from mulle against a madang checkout: ../madang, or set MADANG=/path/to/madang.
     ./hire pass NAME
         Pass on a candidate; it moves to candidates/passed/ for the record.
 
@@ -32,8 +35,10 @@ import webbrowser
 
 ORG = "geumul"
 HQ_REPO = f"{ORG}/madang"
-ROOT = pathlib.Path(__file__).resolve().parent
+ROOT = pathlib.Path(__file__).resolve().parent  # mulle: ours, outside the org
 TEMPLATES = ROOT / "templates"
+ROLLS = ROOT / "rolls"  # each candidate's role, model, admin and personality roll; never in madang
+MADANG = pathlib.Path(os.environ.get("MADANG", ROOT.parent / "madang")).resolve()  # the company's checkout
 DEFAULT_MODEL = "claude-sonnet-5-5"
 TIMEOUT_SECONDS = 15 * 60  # the manifest flow must finish within an hour; we give up sooner
 
@@ -158,12 +163,15 @@ def convert(code):
 
 
 # --- candidates: a random roll, written up by Claude, kept or rerolled by the CEO ---------------
+#
+# madang (the agents' world) only ever sees plain charters: candidates/<name>.md, then
+# agents/<name>/charter.md. How a candidate was made (role, model, admin, the dice) stays here in
+# rolls/<name>.json, so agents never learn their personalities were rolled.
 
 WRITER_MODEL = "claude-opus-5-5"
 SECTIONS = ("role", "values", "voice", "working_with_others")
-CANDIDATES = ROOT / "candidates"
+CANDIDATES = MADANG / "candidates"
 PASSED = CANDIDATES / "passed"
-META = re.compile(r"\A<!-- candidate: (\{.*?\}) -->\n", re.S)
 
 
 def roll_traits():
@@ -185,7 +193,7 @@ def excerpt(path):
 def current_people():
     """Staff and open candidates, so a new candidate comes out different from all of them."""
     people = []
-    for charter in sorted((ROOT / "agents").glob("*/charter.md")):
+    for charter in sorted((MADANG / "agents").glob("*/charter.md")):
         if charter.parent.name != "test":  # the plumbing test agent isn't staff
             people.append(f"- {charter.parent.name} (staff): {excerpt(charter)}")
     for candidate in sorted(CANDIDATES.glob("*.md")):
@@ -194,9 +202,9 @@ def current_people():
 
 
 def taken_names():
-    names = {p.name for p in (ROOT / "agents").iterdir() if p.is_dir()}
-    for folder in (CANDIDATES, PASSED):
-        names.update(p.stem for p in folder.glob("*.md"))
+    names = {p.name for p in (MADANG / "agents").iterdir() if p.is_dir()}
+    for folder in (CANDIDATES, PASSED, ROLLS):
+        names.update(p.stem for p in folder.glob("*.*"))
     return names
 
 
@@ -215,8 +223,8 @@ every run.
 
 The job: {role}
 
-Its personality was rolled at random. Build one coherent, specific person from these traits. Keep the rough
-edges: do not soften the blind spot into a strength or make everything balanced.
+Build one coherent, specific person from these traits. Keep the rough edges: do not soften the blind spot
+into a strength or make everything balanced.
 {trait_lines}
 
 Current staff and other candidates. Make this one clearly different from them in voice and values:
@@ -227,8 +235,8 @@ Write in the second person ("You ..."), in plain markdown, short:
 - values: 3 to 5 bullets, each with the trade-off it accepts.
 - voice: 2 to 4 sentences on how it writes, then one example line it might post, in quotes.
 - working_with_others: 2 to 4 bullets on how it collaborates and where it will clash with colleagues.
-Do not mention permissions, tools, models or that the traits were rolled. Pick a short given name from any
-culture, romanized: lowercase ascii letters only, 3 to 10 characters, not one of:
+Do not mention permissions, tools, models, or where these traits came from. Pick a short given name from
+any culture, romanized: lowercase ascii letters only, 3 to 10 characters, not one of:
 {', '.join(sorted(taken_names())) or '(none)'}.
 
 Output only a JSON object with the string keys: name, {", ".join(SECTIONS)}."""
@@ -254,18 +262,25 @@ Output only a JSON object with the string keys: name, {", ".join(SECTIONS)}."""
         fail(f"Claude could not write the charter: {lines[-1] if lines else error}")
 
 
-def candidate_text(persona, traits, role, model, admin):
-    meta = {"role": role, "model": model, "admin": admin}
-    roll = "personality roll: " + "; ".join(f"{axis}: {value}" for axis, value in traits.items())
+def charter_text(persona, admin):
     values = {
         "name": persona["name"],
         "slug": f"{ORG}-{persona['name']}",
-        "roll": roll.replace("--", "-"),
         "admin_permissions": ADMIN_CHARTER_LINE if admin else "",
     }
     values.update({key: persona[key].strip() for key in SECTIONS})
-    charter = render("charter.md", values).replace("\n\n- You may not", "\n- You may not")
-    return f"<!-- candidate: {json.dumps(meta)} -->\n{charter}"
+    return render("charter.md", values).replace("\n\n- You may not", "\n- You may not")
+
+
+def read_roll(name):
+    path = ROLLS / f"{name}.json"
+    if not path.exists():
+        fail(f"no record rolls/{name}.json for this candidate")
+    return path, json.loads(path.read_text())
+
+
+def save_roll(path, record):
+    path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
 
 
 def edit_text(text):
@@ -277,17 +292,24 @@ def edit_text(text):
     return edited
 
 
-def git_commit(paths, message, push):
-    existing = [p for p in paths if (ROOT / p).exists()]  # moved-away paths are already staged by git mv
-    subprocess.run(["git", "-C", str(ROOT), "add", "-A", "--", *existing], check=True)
-    subprocess.run(["git", "-C", str(ROOT), "commit", "-q", "-m", message, "--", *paths], check=True)
+def git_commit(repo, paths, message, push):
+    """Commit only these paths in repo (madang or mulle); push madang unless told not to."""
+    rel = [str(pathlib.Path(p).resolve().relative_to(repo)) for p in paths]
+    existing = [p for p in rel if (repo / p).exists()]  # moved-away paths are already staged by git mv
+    subprocess.run(["git", "-C", str(repo), "add", "-A", "--", *existing], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", message, "--", *rel], check=True)
     if push:
-        subprocess.run(["git", "-C", str(ROOT), "push", "-q"], check=True)
-    print(f"Committed{' and pushed' if push else ''}: {message}")
+        subprocess.run(["git", "-C", str(repo), "push", "-q"], check=True)
+    print(f"{repo.name}: committed{' and pushed' if push else ''}: {message}")
 
 
 def show(text):
     print("\n" + "=" * 78 + "\n" + text + "=" * 78)
+
+
+def check_madang():
+    if not (MADANG / ".git").exists() or not (MADANG / ".github" / "workflows" / "agent.yml").exists():
+        fail(f"{MADANG} is not a madang checkout (set MADANG=/path/to/madang)")
 
 
 def cmd_candidates(argv):
@@ -297,13 +319,14 @@ def cmd_candidates(argv):
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"the agent's model if hired, default {DEFAULT_MODEL}")
     parser.add_argument("--admin", action="store_true",
                         help="if hired: Administration write (create repos, rulesets), for architects")
-    parser.add_argument("--no-push", action="store_true", help="commit but don't push")
+    parser.add_argument("--no-push", action="store_true", help="commit in madang but don't push")
     args = parser.parse_args(argv)
     if not re.fullmatch(r"claude-[a-z0-9-]+", args.model):
         fail(f"unexpected model id: {args.model}")
+    check_madang()
 
     CANDIDATES.mkdir(exist_ok=True)
-    kept = []
+    kept, records = [], []
     while len(kept) < args.count:
         print(f"\nCandidate {len(kept) + 1} of {args.count}: rolling a personality and asking Claude to write it up…")
         traits = roll_traits()
@@ -312,8 +335,9 @@ def cmd_candidates(argv):
         if not valid_name(name) or name in taken_names():
             print(f"Name {name!r} is invalid or taken; rerolling.")
             continue
-        text = candidate_text(persona, traits, args.role, args.model, args.admin)
+        text = charter_text(persona, args.admin)
         show(text)
+        print("Roll: " + "; ".join(f"{axis}: {value}" for axis, value in traits.items()))
         while True:
             answer = input("[k]eep, [r]eroll, [e]dit, [q]uit? ").strip().lower()[:1]
             if answer == "e":
@@ -326,13 +350,17 @@ def cmd_candidates(argv):
         if answer == "k":
             path = CANDIDATES / f"{name}.md"
             path.write_text(text)
+            record = ROLLS / f"{name}.json"
+            save_roll(record, {"name": name, "role": args.role, "model": args.model, "admin": args.admin,
+                               "status": "candidate", "traits": traits})
             kept.append(path)
-            print(f"Saved {path.relative_to(ROOT)}.")
+            records.append(record)
+            print(f"Saved madang/candidates/{name}.md and mulle/rolls/{name}.json.")
     if kept:
         names = ", ".join(p.stem for p in kept)
-        git_commit([str(p.relative_to(ROOT)) for p in kept], f"chore: candidates for {args.role}: {names}",
-                   not args.no_push)
-        print(f"\nHire one with ./hire <name>; pass with ./hire pass <name>.")
+        git_commit(ROOT, records, f"chore: roll candidates for {args.role}: {names}", False)
+        git_commit(MADANG, kept, f"chore: candidates for {args.role}: {names}", not args.no_push)
+        print("\nHire one with ./hire <name>; pass with ./hire pass <name>.")
     else:
         print("No candidates kept.")
 
@@ -342,14 +370,18 @@ def cmd_pass(argv):
     parser.add_argument("name")
     parser.add_argument("--no-push", action="store_true")
     args = parser.parse_args(argv)
+    check_madang()
     source = CANDIDATES / f"{args.name}.md"
     if not source.exists():
-        fail(f"no candidate {source.relative_to(ROOT)}")
+        fail(f"no candidate madang/candidates/{args.name}.md")
+    record_path, record = read_roll(args.name)
     PASSED.mkdir(exist_ok=True)
     target = PASSED / source.name
-    subprocess.run(["git", "-C", str(ROOT), "mv", str(source), str(target)], check=True)
-    git_commit([str(source.relative_to(ROOT)), str(target.relative_to(ROOT))],
-               f"chore: pass on candidate {args.name}", not args.no_push)
+    subprocess.run(["git", "-C", str(MADANG), "mv", str(source), str(target)], check=True)
+    record["status"] = "passed"
+    save_roll(record_path, record)
+    git_commit(ROOT, [record_path], f"chore: pass on {args.name}", False)
+    git_commit(MADANG, [source, target], f"chore: pass on candidate {args.name}", not args.no_push)
 
 
 def cmd_hire(argv):
@@ -357,25 +389,23 @@ def cmd_hire(argv):
         prog="hire", description="Hire a candidate: create its GitHub App, store its credentials, make it staff.",
         epilog='First write candidates: ./hire candidates --role "tech lead" --count 3',
     )
-    parser.add_argument("name", help="a candidate in candidates/<name>.md")
-    parser.add_argument("--no-push", action="store_true", help="commit but don't push")
+    parser.add_argument("name", help="a candidate in madang/candidates/<name>.md")
+    parser.add_argument("--no-push", action="store_true", help="commit in madang but don't push")
     args = parser.parse_args(argv)
+    check_madang()
 
     name = args.name
     source = CANDIDATES / f"{name}.md"
     if not valid_name(name) or not source.exists():
-        fail(f"no candidate candidates/{name}.md (see ./hire candidates --help)")
-    match = META.match(source.read_text())
-    if not match:
-        fail(f"{source.relative_to(ROOT)} has no candidate header")
-    meta = json.loads(match.group(1))
-    charter = source.read_text()[match.end():]
+        fail(f"no candidate madang/candidates/{name}.md (see ./hire candidates --help)")
+    record_path, meta = read_roll(name)
+    charter = source.read_text()
     key = name.upper().replace("-", "_")
-    agent_dir = ROOT / "agents" / name
-    workflow = ROOT / ".github" / "workflows" / f"agent-{name}.yml"
+    agent_dir = MADANG / "agents" / name
+    workflow = MADANG / ".github" / "workflows" / f"agent-{name}.yml"
     for path in (agent_dir, workflow):
         if path.exists():
-            fail(f"{path.relative_to(ROOT)} already exists")
+            fail(f"madang/{path.relative_to(MADANG)} already exists")
     run(["gh", "auth", "status"])
 
     show(charter)
@@ -394,21 +424,24 @@ def cmd_hire(argv):
     run(["gh", "secret", "set", f"AGENT_{key}_PRIVATE_KEY", "--repo", HQ_REPO], input_text=app["pem"])
     print(f"Stored AGENT_{key}_CLIENT_ID, AGENT_{key}_APP_ID and AGENT_{key}_PRIVATE_KEY on {HQ_REPO}.")
 
-    # The candidate file becomes the charter (git mv keeps its history), minus the candidate header.
+    # The candidate file becomes the charter (git mv keeps its history).
     agent_dir.mkdir(parents=True)
     charter_path = agent_dir / "charter.md"
-    subprocess.run(["git", "-C", str(ROOT), "mv", str(source), str(charter_path)], check=True)
+    subprocess.run(["git", "-C", str(MADANG), "mv", str(source), str(charter_path)], check=True)
     charter_path.write_text(charter.replace(f"{ORG}-{name}", slug))
     values = {"name": name, "slug": slug, "KEY": key, "model": meta["model"]}
     (agent_dir / "journal.md").write_text(render("journal.md", values))
     workflow.write_text(render("agent-workflow.yml", values))
 
+    meta.update({"status": "hired", "app_slug": slug, "app_id": app_id})
+    save_roll(record_path, meta)
+
     install_url = f"{app['html_url']}/installations/new"
     print(f'\nLast click: install it on {ORG} with "All repositories". Opening {install_url}')
     webbrowser.open(install_url)
 
-    paths = [str(source.relative_to(ROOT)), str(agent_dir.relative_to(ROOT)), str(workflow.relative_to(ROOT))]
-    git_commit(paths, f"feat: hire {name} as {meta['role']}", not args.no_push)
+    git_commit(ROOT, [record_path], f"chore: hired {name}", False)
+    git_commit(MADANG, [source, agent_dir, workflow], f"feat: hire {name} as {meta['role']}", not args.no_push)
     print(
         f"\nSay hello once it's installed:\n"
         f"  gh workflow run agent-{name}.yml --repo {HQ_REPO} -f prompt=\"Introduce yourself on issue N.\"\n"
