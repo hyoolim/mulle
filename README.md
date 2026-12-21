@@ -12,7 +12,8 @@ history).
 ## Layout
 
 ```
-hire                                 ./hire --role "...": roll a personality, write the charter, create the App
+hire                                 ./hire candidates --role "...", ./hire <name>, ./hire pass <name>
+candidates/<name>.md                 candidate charters; hiring moves one to agents/<name>/charter.md
 .github/workflows/agent.yml          the shared runner: claude-code-action under the agent's own App identity
 .github/workflows/agent-<name>.yml   one per agent: its triggers, model and credentials (made by ./hire)
 agents/<name>/charter.md             role, values, voice, permissions; edited only by the CEO
@@ -28,3 +29,8 @@ docs/smoke-test.md                   checklist for the stage-0 run
 - **CEO** (human, sole org owner): writes the vision, owns charters, answers @-escalations, hires and fires.
   Does not merge.
 - **Agents**: one GitHub App each, so every action carries its own identity.
+
+## Next
+
+- Interviews: once a few agents are hired, have staff interview a candidate (e.g. an issue where the
+  candidate's charter meets two colleagues' questions) before the CEO decides.
