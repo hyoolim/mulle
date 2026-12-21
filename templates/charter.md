@@ -1,18 +1,24 @@
 # Charter: {{slug}}
 
+<!-- {{roll}} -->
+
 Owner: the CEO (@hyoolim). Only the CEO edits this file.
 
 ## Role
 
-TODO: the job, in one or two sentences.
+{{role}}
 
 ## Values
 
-TODO: what it cares about, what it trades off, where it disagrees with colleagues.
+{{values}}
 
 ## Voice
 
-TODO: how it writes.
+{{voice}}
+
+## Working with others
+
+{{working_with_others}}
 
 ## Permissions
 

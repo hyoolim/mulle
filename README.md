@@ -12,12 +12,12 @@ history).
 ## Layout
 
 ```
-hire                                 ./hire <name>: create an agent's GitHub App, credentials and files
+hire                                 ./hire --role "...": roll a personality, write the charter, create the App
 .github/workflows/agent.yml          the shared runner: claude-code-action under the agent's own App identity
 .github/workflows/agent-<name>.yml   one per agent: its triggers, model and credentials (made by ./hire)
 agents/<name>/charter.md             role, values, voice, permissions; edited only by the CEO
 agents/<name>/journal.md             the agent's memory; appended only by that agent
-templates/                           what ./hire fills in
+templates/                           what ./hire fills in, including traits.json (the personality dice)
 docs/setup.md                        one-time company setup: HQ repo, subscription token, Actions policy
 docs/hiring.md                       hiring, changing and firing agents
 docs/smoke-test.md                   checklist for the stage-0 run

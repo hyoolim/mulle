@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
-"""Hire an agent: create its GitHub App, store its credentials, and write its files.
+"""Hire an agent: roll a personality, write its charter, create its GitHub App, store its credentials.
 
-    ./hire NAME [--model MODEL] [--admin]
+    ./hire --role "tech lead" [NAME] [--model MODEL] [--admin] [--dry-run] [--no-push]
 
-You click twice: "Create GitHub App" (GitHub's page, pre-filled from a manifest) and "Install".
-Then edit agents/NAME/charter.md, commit and push. See docs/hiring.md.
+You approve the charter (accept, reroll or edit), then click twice: "Create GitHub App" (GitHub's page,
+pre-filled from a manifest) and "Install". The agent's files are committed and pushed. See docs/hiring.md.
 
-Needs: python3, gh (signed in as an org owner). No other dependencies.
+Needs: python3, gh (signed in as an org owner), claude (signed in) for --role. No other dependencies.
 """
 
 import argparse
 import html
 import http.server
 import json
+import os
 import pathlib
+import random
 import re
 import secrets
 import subprocess
 import sys
+import tempfile
 import threading
 import urllib.error
 import urllib.request
@@ -150,26 +153,180 @@ def convert(code):
         fail(f"converting the manifest code failed: HTTP {error.code} {error.read().decode()[:300]}")
 
 
+# --- the persona: a random roll, written up by Claude, approved by the CEO ---------------------
+
+WRITER_MODEL = "claude-opus-5-5"
+SECTIONS = ("role", "values", "voice", "working_with_others")
+TODO_SECTIONS = {
+    "role": "TODO: the job, in one or two sentences.",
+    "values": "TODO: what it cares about, what it trades off.",
+    "voice": "TODO: how it writes.",
+    "working_with_others": "TODO: how it collaborates, and where it will clash.",
+}
+
+
+def roll_traits():
+    traits = json.loads((TEMPLATES / "traits.json").read_text())
+    dice = random.SystemRandom()
+    return {axis: dice.choice(options) for axis, options in traits.items() if not axis.startswith("_")}
+
+
+def current_staff():
+    """Names and a short excerpt of every current agent's charter, so a new hire comes out different."""
+    staff = []
+    for charter in sorted((ROOT / "agents").glob("*/charter.md")):
+        text = charter.read_text()
+        keep = []
+        for heading in ("Role", "Values", "Voice"):
+            match = re.search(rf"^## {heading}\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+            if match:
+                keep.append(f"{heading}: {' '.join(match.group(1).split())}")
+        staff.append(f"- {charter.parent.name}: " + " | ".join(keep)[:600])
+    return staff
+
+
+def write_persona(role, traits, staff, name=None):
+    """Ask the local Claude Code CLI (the CEO's subscription) to turn a role and a roll into charter sections."""
+    taken = sorted(p.name for p in (ROOT / "agents").iterdir() if p.is_dir())
+    trait_lines = "\n".join(f"- {axis.replace('_', ' ')}: {value}" for axis, value in traits.items())
+    staff_lines = "\n".join(staff) or "- (nobody yet)"
+    name_rule = (
+        f'Use the name "{name}".' if name else
+        "Pick a short given name from any culture, romanized: lowercase ascii letters only, 3 to 10 "
+        f"characters, not one of: {', '.join(taken) or '(none)'}."
+    )
+    prompt = f"""You are writing the charter for a new hire at geumul, an experimental software company
+staffed entirely by AI agents who work through GitHub issues and pull requests. A human CEO sets direction,
+hires, and answers escalations. The charter is the agent's identity: it reads it at the start of every run.
+
+The job: {role}
+
+Its personality was rolled at random. Build one coherent, specific person from these traits. Keep the rough
+edges: do not soften the blind spot into a strength or make everything balanced.
+{trait_lines}
+
+Current staff. Make the new hire clearly different from them in voice and values:
+{staff_lines}
+
+Write in the second person ("You ..."), in plain markdown, short:
+- role: 2 or 3 sentences on what this job concretely covers at this company.
+- values: 3 to 5 bullets, each with the trade-off it accepts.
+- voice: 2 to 4 sentences on how it writes, then one example line it might post, in quotes.
+- working_with_others: 2 to 4 bullets on how it collaborates and where it will clash with colleagues.
+Do not mention permissions, tools, models or that the traits were rolled. {name_rule}
+
+Output only a JSON object with the string keys: name, {", ".join(SECTIONS)}."""
+    with tempfile.TemporaryDirectory() as empty_dir:  # no project files for it to pick up
+        result = subprocess.run(
+            ["claude", "-p", "--model", WRITER_MODEL, "--output-format", "json"],
+            input=prompt, text=True, capture_output=True, cwd=empty_dir,
+        )
+    try:
+        envelope = json.loads(result.stdout)
+        if envelope.get("is_error"):
+            raise ValueError(envelope.get("result", "error"))
+        text = envelope["result"]
+        persona = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        if not all(isinstance(persona.get(key), str) and persona[key].strip() for key in ("name",) + SECTIONS):
+            raise ValueError("missing keys")
+        persona["name"] = name or persona["name"].strip().lower()
+        return persona
+    except (ValueError, KeyError, json.JSONDecodeError) as error:
+        detail = (result.stderr or result.stdout or str(error)).strip().splitlines()
+        print(f"hire: Claude could not write the charter ({detail[-1] if detail else error}).", file=sys.stderr)
+        return None
+
+
+def charter_text(persona, traits, slug, admin):
+    roll = "personality roll: " + "; ".join(f"{axis}: {value}" for axis, value in traits.items())
+    values = {
+        "name": persona["name"],
+        "slug": slug,
+        "roll": roll.replace("--", "-"),
+        "admin_permissions": ADMIN_CHARTER_LINE if admin else "",
+    }
+    values.update({key: persona[key].strip() for key in SECTIONS})
+    return render("charter.md", values).replace("\n\n- You may not", "\n- You may not")
+
+
+def valid_name(name):
+    return bool(re.fullmatch(r"[a-z][a-z0-9-]{0,19}", name or ""))
+
+
+def choose_persona(args):
+    """Roll, write, show; the CEO accepts, rerolls, edits or quits. Returns (persona, traits, charter)."""
+    staff = current_staff()
+    while True:
+        traits = roll_traits()
+        persona = None
+        if args.role:
+            print("\nRolling a personality and asking Claude to write it up…")
+            persona = write_persona(args.role, traits, staff, args.name)
+        if persona is None:
+            if not args.name:
+                fail("no name: give one (./hire NAME), or fix the Claude step and use --role")
+            print("Using the blank charter template; fill in the TODOs yourself.")
+            persona = dict(TODO_SECTIONS, name=args.name)
+        if not valid_name(persona["name"]) or (ROOT / "agents" / persona["name"]).exists():
+            print(f"Name {persona['name']!r} is invalid or taken; rerolling.")
+            continue
+        charter = charter_text(persona, traits, f"{ORG}-{persona['name']}", args.admin)
+        print("\n" + "=" * 78 + "\n" + charter + "=" * 78)
+        while True:
+            answer = input("[a]ccept, [r]eroll, [e]dit, [q]uit? ").strip().lower()[:1]
+            if answer == "a":
+                return persona, traits, charter
+            if answer == "q":
+                fail("nothing hired.")
+            if answer == "e":
+                with tempfile.NamedTemporaryFile("w+", suffix=".md", delete=False) as draft:
+                    draft.write(charter)
+                subprocess.run([os.environ.get("EDITOR", "vi"), draft.name])
+                charter = pathlib.Path(draft.name).read_text()
+                os.unlink(draft.name)
+                print("\n" + charter)
+                continue
+            if answer == "r":
+                break
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Hire an agent into the geumul company.")
-    parser.add_argument("name", help="short lowercase name, e.g. jiwoo (app becomes geumul-<name>)")
-    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"default {DEFAULT_MODEL}")
+    parser = argparse.ArgumentParser(
+        description="Hire an agent into the geumul company.",
+        epilog='Example: ./hire --role "tech lead" --model claude-opus-5-5',
+    )
+    parser.add_argument("name", nargs="?", help="optional with --role: Claude picks a name (app: geumul-<name>)")
+    parser.add_argument("--role", help="the job in a few words; a personality is rolled and written for it")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"the agent's model, default {DEFAULT_MODEL}")
     parser.add_argument("--admin", action="store_true",
                         help="grant Administration write (create repos, rulesets): architects")
+    parser.add_argument("--dry-run", action="store_true", help="only roll and write the charter; touch nothing")
+    parser.add_argument("--no-push", action="store_true", help="write files but don't commit and push")
     args = parser.parse_args()
 
-    name = args.name
-    if not re.fullmatch(r"[a-z][a-z0-9-]{0,19}", name):
+    if args.name and not valid_name(args.name):
         fail("name must be lowercase letters, digits or '-', start with a letter, at most 20 characters")
+    if not args.name and not args.role:
+        fail('give a role (--role "tech lead"), a name, or both')
     if not re.fullmatch(r"claude-[a-z0-9-]+", args.model):
         fail(f"unexpected model id: {args.model}")
+    if args.name and (ROOT / "agents" / args.name).exists():
+        fail(f"agents/{args.name} already exists")
+    if not args.dry_run:
+        run(["gh", "auth", "status"])
+
+    persona, traits, charter = choose_persona(args)
+    if args.dry_run:
+        print("Dry run: nothing created.")
+        return
+
+    name = persona["name"]
     key = name.upper().replace("-", "_")
     agent_dir = ROOT / "agents" / name
     workflow = ROOT / ".github" / "workflows" / f"agent-{name}.yml"
     for path in (agent_dir, workflow):
         if path.exists():
             fail(f"{path.relative_to(ROOT)} already exists")
-    run(["gh", "auth", "status"])
 
     code = register_app(name, args.admin)
     app = convert(code)
@@ -182,28 +339,30 @@ def main():
     run(["gh", "secret", "set", f"AGENT_{key}_PRIVATE_KEY", "--repo", HQ_REPO], input_text=app["pem"])
     print(f"Stored AGENT_{key}_CLIENT_ID, AGENT_{key}_APP_ID and AGENT_{key}_PRIVATE_KEY on {HQ_REPO}.")
 
-    values = {
-        "name": name,
-        "slug": slug,
-        "KEY": key,
-        "model": args.model,
-        "admin_permissions": ADMIN_CHARTER_LINE if args.admin else "",
-    }
+    values = {"name": name, "slug": slug, "KEY": key, "model": args.model}
     agent_dir.mkdir(parents=True)
-    charter = render("charter.md", values).replace("\n\n- You may not", "\n- You may not")
-    (agent_dir / "charter.md").write_text(charter)
+    (agent_dir / "charter.md").write_text(charter.replace(f"{ORG}-{name}", slug))
     (agent_dir / "journal.md").write_text(render("journal.md", values))
     workflow.write_text(render("agent-workflow.yml", values))
 
     install_url = f"{app['html_url']}/installations/new"
     print(f'\nLast click: install it on {ORG} with "All repositories". Opening {install_url}')
     webbrowser.open(install_url)
+
+    paths = [str(agent_dir.relative_to(ROOT)), str(workflow.relative_to(ROOT))]
+    if args.no_push:
+        print(f"\nNot pushed. When ready: git add {' '.join(paths)} && git commit && git push")
+    else:
+        what = f" as {args.role}" if args.role else ""
+        subprocess.run(["git", "-C", str(ROOT), "add", *paths], check=True)
+        subprocess.run(["git", "-C", str(ROOT), "commit", "-q", "-m", f"feat: hire {name}{what}", "--", *paths],
+                       check=True)
+        subprocess.run(["git", "-C", str(ROOT), "push", "-q"], check=True)
+        print(f"\nCommitted and pushed agents/{name} and its workflow.")
     print(
-        f"\nThen:\n"
-        f"  1. Fill in agents/{name}/charter.md (role, values, voice).\n"
-        f"  2. git add agents/{name} .github/workflows/agent-{name}.yml && git commit && git push\n"
-        f"  3. Say hello: gh workflow run agent-{name}.yml --repo {HQ_REPO} -f prompt=\"...\"\n"
-        f"Mention: @{slug}"
+        f"\nSay hello once it's installed:\n"
+        f"  gh workflow run agent-{name}.yml --repo {HQ_REPO} -f prompt=\"Introduce yourself on issue N.\"\n"
+        f"Or mention @{slug} in an issue comment."
     )
 
 

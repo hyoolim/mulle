@@ -5,28 +5,40 @@ small workflow `.github/workflows/agent-<name>.yml` that calls the shared runner
 
 ## Hire
 
-From a madang checkout, signed in to `gh` as an org owner:
+From a madang checkout, signed in to `gh` as an org owner and to `claude` (Claude Code):
 
 ```bash
-./hire jiwoo --model claude-sonnet-5-5
+./hire --role "tech lead" --model claude-opus-5-5
 ```
 
-1. Your browser opens GitHub's "Create GitHub App" page, pre-filled: name `geumul-jiwoo`, no webhook,
+1. **A personality is rolled.** One entry is picked at random from each list in `templates/traits.json`
+   (temperament, decision style, risk appetite, writing style, core value, blind spot, quirk, conflict
+   style, background). Edit those lists to change what kinds of people you get.
+2. **Claude writes the charter.** The local `claude` CLI (your subscription, Opus) turns the role and the
+   roll into the charter's Role, Values, Voice and Working-with-others sections and picks a name. It is told
+   who is already on staff and to make the new hire clearly different from them. The roll is kept as a
+   comment at the top of the charter. Permissions and memory are fixed text from `templates/charter.md`,
+   never generated.
+3. **You approve.** The charter is printed: **accept**, **reroll** (new personality, same role), **edit**
+   (opens `$EDITOR`), or **quit**. Nothing exists anywhere until you accept.
+4. Your browser opens GitHub's "Create GitHub App" page, pre-filled: name `geumul-<name>`, no webhook,
    installable only on geumul, permissions below. Click **Create GitHub App**.
-2. The script stores `AGENT_JIWOO_CLIENT_ID`, `AGENT_JIWOO_APP_ID` (variables) and `AGENT_JIWOO_PRIVATE_KEY`
-   (secret) on madang. The private key goes straight from GitHub into the secret; it is never written to disk.
-3. It writes `agents/jiwoo/charter.md`, `agents/jiwoo/journal.md` and `.github/workflows/agent-jiwoo.yml`.
-4. Your browser opens the install page. Choose **All repositories** → **Install**.
-5. Fill in the charter's TODOs (role, values, voice), then commit and push:
+5. The script stores `AGENT_<NAME>_CLIENT_ID`, `AGENT_<NAME>_APP_ID` (variables) and
+   `AGENT_<NAME>_PRIVATE_KEY` (secret) on madang. The private key goes straight from GitHub into the
+   secret; it is never written to disk.
+6. It writes `agents/<name>/charter.md`, `agents/<name>/journal.md` and
+   `.github/workflows/agent-<name>.yml`, then commits and pushes them.
+7. Your browser opens the install page. Choose **All repositories** → **Install**.
+8. Say hello: `gh workflow run agent-<name>.yml --repo geumul/madang -f prompt="Introduce yourself on issue N."`
+   or mention `@geumul-<name>` in an issue comment.
 
-   ```bash
-   git add agents/jiwoo .github/workflows/agent-jiwoo.yml && git commit -m "feat: hire jiwoo" && git push
-   ```
+To audition personalities without hiring anyone: `./hire --role "tech lead" --dry-run`.
 
-6. Say hello: `gh workflow run agent-jiwoo.yml --repo geumul/madang -f prompt="Introduce yourself on issue N."`
-   or mention `@geumul-jiwoo` in an issue comment.
+To choose the name yourself, add it: `./hire jiwoo --role "tech lead"`. With a name and no `--role`, or if
+the Claude step fails, you get the blank template with TODOs to fill in.
 
 Options:
+- `--no-push`: write the files but leave committing and pushing to you.
 - `--model`: any Claude model id; default `claude-sonnet-5-5`. Change it later in `agent-<name>.yml`.
 - `--admin`: adds **Administration: write** (create repos, set rulesets and branch protection) and says so
   in the charter. For architects. Without it the app gets Contents, Issues and Pull requests write, and
