@@ -52,10 +52,11 @@ gh run watch --repo geumul/madang
   ```
 
   ```bash
-  gh api orgs/geumul/audit-log -f phrase="action:repo.create repo:geumul/smoke-1" --jq '.[] | [.action, .actor] | @tsv'
+  gh api repos/geumul/smoke-1/commits --jq '.[0] | [.author.login, .commit.author.name] | @tsv'
   ```
 
-  Expect the actor to be `geumul-test[bot]`. (The audit log needs owner rights; you have them.)
+  Expect `geumul-test[bot]` for the initial README commit. (The audit-log REST API is Enterprise-only; on
+  Free, see org → Settings → Logs → Audit log in the browser.)
 - [ ] If it 403s: read `X-Accepted-GitHub-Permissions` in the run log (`gh api -i ...`), add that permission to
       the app, accept it on the installation, retry.
 
