@@ -175,6 +175,8 @@ def current_staff():
     """Names and a short excerpt of every current agent's charter, so a new hire comes out different."""
     staff = []
     for charter in sorted((ROOT / "agents").glob("*/charter.md")):
+        if charter.parent.name == "test":  # the plumbing test agent isn't staff
+            continue
         text = charter.read_text()
         keep = []
         for heading in ("Role", "Values", "Voice"):
@@ -221,6 +223,7 @@ Output only a JSON object with the string keys: name, {", ".join(SECTIONS)}."""
             ["claude", "-p", "--model", WRITER_MODEL, "--output-format", "json"],
             input=prompt, text=True, capture_output=True, cwd=empty_dir,
         )
+    envelope = {}
     try:
         envelope = json.loads(result.stdout)
         if envelope.get("is_error"):
@@ -232,8 +235,9 @@ Output only a JSON object with the string keys: name, {", ".join(SECTIONS)}."""
         persona["name"] = name or persona["name"].strip().lower()
         return persona
     except (ValueError, KeyError, json.JSONDecodeError) as error:
-        detail = (result.stderr or result.stdout or str(error)).strip().splitlines()
-        print(f"hire: Claude could not write the charter ({detail[-1] if detail else error}).", file=sys.stderr)
+        detail = envelope.get("result") if envelope.get("is_error") else None
+        lines = (detail or result.stderr or str(error)).strip().splitlines()
+        print(f"hire: Claude could not write the charter: {lines[-1] if lines else error}", file=sys.stderr)
         return None
 
 
