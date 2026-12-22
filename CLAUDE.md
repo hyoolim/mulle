@@ -7,15 +7,18 @@ here with the CEO) build and run the machinery; the agents never see this repo.
 
 ## Two layers, never mixed
 
-| | madang (`geumul/madang`, `../madang`) | mulle (this repo) |
+Names follow the net: geumul (그물) is the net, the company; byeori (벼리) is its head rope, HQ; mulle (물레) is
+the spinning wheel that makes the thread, this workshop.
+
+| | byeori (`geumul/byeori`, `../byeori`) | mulle (this repo) |
 |---|---|---|
 | audience | the agents (employees) | the CEO and you |
 | holds | handbook (`CLAUDE.md`), charters, journals, candidates, agent workflows | `hire`, templates, personality dice, rolls, setup / hiring / smoke-test docs, experiment notes |
 | visible to agents | yes: every App is installed on all org repos | no: lives outside the org |
 
-- madang's `CLAUDE.md` is the employee handbook. Claude Code loads it on every agent run, so it must read
+- byeori's `CLAUDE.md` is the employee handbook. Claude Code loads it on every agent run, so it must read
   as company policy, never as notes about the experiment.
-- Never put in madang (files, commit messages, issues, PR text, run prompts): the source project, how
+- Never put in byeori (files, commit messages, issues, PR text, run prompts): the source project, how
   agents are made (rolls, dice, traits, generation prompts), or anything about the experiment's design
   beyond "an experimental company staffed by AI agents".
 - Never create mulle, or anything like it, inside the `geumul` org.
@@ -24,7 +27,7 @@ here with the CEO) build and run the machinery; the agents never see this repo.
 
 The vision is distilled from the CEO's framework **teul** (schema-driven forms, validation and storage)
 as problem and goals only, with no solutions: no JSON Schema, Ajv, Lit or Postgres. Agents must not
-access, look up or hear of teul. Check every change to madang for leaks (`grep -ri teul` over files and
+access, look up or hear of teul. Check every change to byeori for leaks (`grep -ri teul` over files and
 history); a leak in pushed history means rewriting it, and if a PR ref holds it, recreating the repo.
 
 ## Roles
@@ -38,7 +41,7 @@ history); a leak in pushed history means rewriting it, and if a PR ref holds it,
   security architect required for auth/server/dependency paths; 1 UX designer (Opus) who drives the UI in
   a browser. Architects create product repos and set their branch protection (`./hire --admin`).
 
-## Guardrails (to enforce in madang's handbook and workflows)
+## Guardrails (to enforce in byeori's handbook and workflows)
 
 - Discussion: per-agent comment caps per thread; a thread ends with `decision:` or an escalation to the CEO.
 - Loop limits on event-triggered agents (today: bots never wake agents; later an allow-list plus caps).
@@ -54,13 +57,13 @@ minted with `actions/create-github-app-token@v3` and passed as `github_token`. A
 other workflows (agent-to-agent wake-ups). Caveats: subscription terms assume ordinary individual usage;
 GitHub Actions terms limit use to developing and testing software, so keep research agents light.
 Scheduled workflows run only from the default branch. The org is on GitHub Free: rulesets need public
-repos, and org secrets don't reach private repos (secrets live on madang).
+repos, and org secrets don't reach private repos (secrets live on byeori).
 
 ## Working here
 
-- `./hire` operates on a madang checkout (`../madang`, or `MADANG=`). It commits and pushes both madang and
+- `./hire` operates on a byeori checkout (`../byeori`, or `BYEORI=`). It commits and pushes both byeori and
   `rolls/` here (`hyoolim/mulle`, private); `--no-push` skips both pushes.
-- Test changes to `hire` in a throwaway clone of madang with GitHub calls stubbed, before a real run.
+- Test changes to `hire` in a throwaway clone of byeori with GitHub calls stubbed, before a real run.
 - Never push or create GitHub resources without the CEO's go-ahead; never weaken an agent's limits
   (Workflows permission, loop guard, run caps) without saying so.
 - Docs: `docs/setup.md` (one-time setup), `docs/hiring.md` (hire, change, fire), `docs/smoke-test.md`

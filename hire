@@ -3,13 +3,13 @@
 
     ./hire candidates --role "tech lead" [--count 3] [--model MODEL] [--admin]
         Roll a personality, have Claude write it up as a charter, keep / reroll / edit.
-        Kept candidates go to madang/candidates/<name>.md (committed and pushed) and their roll,
-        role, model and admin to mulle/rolls/<name>.json (committed here, never in madang).
+        Kept candidates go to byeori/candidates/<name>.md (committed and pushed) and their roll,
+        role, model and admin to mulle/rolls/<name>.json (committed here, never in byeori).
     ./hire NAME
         Hire candidate NAME: you click "Create GitHub App" (pre-filled from a manifest) and "Install";
-        its credentials are stored on madang, and candidates/NAME.md becomes agents/NAME/charter.md.
+        its credentials are stored on byeori, and candidates/NAME.md becomes agents/NAME/charter.md.
 
-Runs from mulle against a madang checkout: ../madang, or set MADANG=/path/to/madang.
+Runs from mulle against a byeori checkout: ../byeori, or set BYEORI=/path/to/byeori.
     ./hire pass NAME
         Pass on a candidate; it moves to candidates/passed/ for the record.
 
@@ -34,11 +34,11 @@ import urllib.request
 import webbrowser
 
 ORG = "geumul"
-HQ_REPO = f"{ORG}/madang"
+HQ_REPO = f"{ORG}/byeori"
 ROOT = pathlib.Path(__file__).resolve().parent  # mulle: ours, outside the org
 TEMPLATES = ROOT / "templates"
-ROLLS = ROOT / "rolls"  # each candidate's role, model, admin and personality roll; never in madang
-MADANG = pathlib.Path(os.environ.get("MADANG", ROOT.parent / "madang")).resolve()  # the company's checkout
+ROLLS = ROOT / "rolls"  # each candidate's role, model, admin and personality roll; never in byeori
+BYEORI = pathlib.Path(os.environ.get("BYEORI", ROOT.parent / "byeori")).resolve()  # the company's checkout
 DEFAULT_MODEL = "claude-sonnet-5-5"
 TIMEOUT_SECONDS = 15 * 60  # the manifest flow must finish within an hour; we give up sooner
 
@@ -164,13 +164,13 @@ def convert(code):
 
 # --- candidates: a random roll, written up by Claude, kept or rerolled by the CEO ---------------
 #
-# madang (the agents' world) only ever sees plain charters: candidates/<name>.md, then
+# byeori (the agents' world) only ever sees plain charters: candidates/<name>.md, then
 # agents/<name>/charter.md. How a candidate was made (role, model, admin, the dice) stays here in
 # rolls/<name>.json, so agents never learn their personalities were rolled.
 
 WRITER_MODEL = "claude-opus-5-5"
 SECTIONS = ("role", "values", "voice", "working_with_others")
-CANDIDATES = MADANG / "candidates"
+CANDIDATES = BYEORI / "candidates"
 PASSED = CANDIDATES / "passed"
 
 
@@ -193,7 +193,7 @@ def excerpt(path):
 def current_people():
     """Staff and open candidates, so a new candidate comes out different from all of them."""
     people = []
-    for charter in sorted((MADANG / "agents").glob("*/charter.md")):
+    for charter in sorted((BYEORI / "agents").glob("*/charter.md")):
         if charter.parent.name != "test":  # the plumbing test agent isn't staff
             people.append(f"- {charter.parent.name} (staff): {excerpt(charter)}")
     for candidate in sorted(CANDIDATES.glob("*.md")):
@@ -202,7 +202,7 @@ def current_people():
 
 
 def taken_names():
-    names = {p.name for p in (MADANG / "agents").iterdir() if p.is_dir()}
+    names = {p.name for p in (BYEORI / "agents").iterdir() if p.is_dir()}
     for folder in (CANDIDATES, PASSED, ROLLS):
         names.update(p.stem for p in folder.glob("*.*"))
     return names
@@ -293,7 +293,7 @@ def edit_text(text):
 
 
 def git_commit(repo, paths, message, push):
-    """Commit only these paths in repo (madang or mulle); push unless told not to."""
+    """Commit only these paths in repo (byeori or mulle); push unless told not to."""
     rel = [str(pathlib.Path(p).resolve().relative_to(repo)) for p in paths]
     existing = [p for p in rel if (repo / p).exists()]  # moved-away paths are already staged by git mv
     subprocess.run(["git", "-C", str(repo), "add", "-A", "--", *existing], check=True)
@@ -307,9 +307,9 @@ def show(text):
     print("\n" + "=" * 78 + "\n" + text + "=" * 78)
 
 
-def check_madang():
-    if not (MADANG / ".git").exists() or not (MADANG / ".github" / "workflows" / "agent.yml").exists():
-        fail(f"{MADANG} is not a madang checkout (set MADANG=/path/to/madang)")
+def check_byeori():
+    if not (BYEORI / ".git").exists() or not (BYEORI / ".github" / "workflows" / "agent.yml").exists():
+        fail(f"{BYEORI} is not a byeori checkout (set BYEORI=/path/to/byeori)")
 
 
 def cmd_candidates(argv):
@@ -323,7 +323,7 @@ def cmd_candidates(argv):
     args = parser.parse_args(argv)
     if not re.fullmatch(r"claude-[a-z0-9-]+", args.model):
         fail(f"unexpected model id: {args.model}")
-    check_madang()
+    check_byeori()
 
     CANDIDATES.mkdir(exist_ok=True)
     kept, records = [], []
@@ -355,11 +355,11 @@ def cmd_candidates(argv):
                                "status": "candidate", "traits": traits})
             kept.append(path)
             records.append(record)
-            print(f"Saved madang/candidates/{name}.md and mulle/rolls/{name}.json.")
+            print(f"Saved byeori/candidates/{name}.md and mulle/rolls/{name}.json.")
     if kept:
         names = ", ".join(p.stem for p in kept)
         git_commit(ROOT, records, f"chore: roll candidates for {args.role}: {names}", not args.no_push)
-        git_commit(MADANG, kept, f"chore: candidates for {args.role}: {names}", not args.no_push)
+        git_commit(BYEORI, kept, f"chore: candidates for {args.role}: {names}", not args.no_push)
         print("\nHire one with ./hire <name>; pass with ./hire pass <name>.")
     else:
         print("No candidates kept.")
@@ -370,18 +370,18 @@ def cmd_pass(argv):
     parser.add_argument("name")
     parser.add_argument("--no-push", action="store_true")
     args = parser.parse_args(argv)
-    check_madang()
+    check_byeori()
     source = CANDIDATES / f"{args.name}.md"
     if not source.exists():
-        fail(f"no candidate madang/candidates/{args.name}.md")
+        fail(f"no candidate byeori/candidates/{args.name}.md")
     record_path, record = read_roll(args.name)
     PASSED.mkdir(exist_ok=True)
     target = PASSED / source.name
-    subprocess.run(["git", "-C", str(MADANG), "mv", str(source), str(target)], check=True)
+    subprocess.run(["git", "-C", str(BYEORI), "mv", str(source), str(target)], check=True)
     record["status"] = "passed"
     save_roll(record_path, record)
     git_commit(ROOT, [record_path], f"chore: pass on {args.name}", not args.no_push)
-    git_commit(MADANG, [source, target], f"chore: pass on candidate {args.name}", not args.no_push)
+    git_commit(BYEORI, [source, target], f"chore: pass on candidate {args.name}", not args.no_push)
 
 
 def cmd_hire(argv):
@@ -389,23 +389,23 @@ def cmd_hire(argv):
         prog="hire", description="Hire a candidate: create its GitHub App, store its credentials, make it staff.",
         epilog='First write candidates: ./hire candidates --role "tech lead" --count 3',
     )
-    parser.add_argument("name", help="a candidate in madang/candidates/<name>.md")
+    parser.add_argument("name", help="a candidate in byeori/candidates/<name>.md")
     parser.add_argument("--no-push", action="store_true", help="commit but don't push")
     args = parser.parse_args(argv)
-    check_madang()
+    check_byeori()
 
     name = args.name
     source = CANDIDATES / f"{name}.md"
     if not valid_name(name) or not source.exists():
-        fail(f"no candidate madang/candidates/{name}.md (see ./hire candidates --help)")
+        fail(f"no candidate byeori/candidates/{name}.md (see ./hire candidates --help)")
     record_path, meta = read_roll(name)
     charter = source.read_text()
     key = name.upper().replace("-", "_")
-    agent_dir = MADANG / "agents" / name
-    workflow = MADANG / ".github" / "workflows" / f"agent-{name}.yml"
+    agent_dir = BYEORI / "agents" / name
+    workflow = BYEORI / ".github" / "workflows" / f"agent-{name}.yml"
     for path in (agent_dir, workflow):
         if path.exists():
-            fail(f"madang/{path.relative_to(MADANG)} already exists")
+            fail(f"byeori/{path.relative_to(BYEORI)} already exists")
     run(["gh", "auth", "status"])
 
     show(charter)
@@ -427,7 +427,7 @@ def cmd_hire(argv):
     # The candidate file becomes the charter (git mv keeps its history).
     agent_dir.mkdir(parents=True)
     charter_path = agent_dir / "charter.md"
-    subprocess.run(["git", "-C", str(MADANG), "mv", str(source), str(charter_path)], check=True)
+    subprocess.run(["git", "-C", str(BYEORI), "mv", str(source), str(charter_path)], check=True)
     charter_path.write_text(charter.replace(f"{ORG}-{name}", slug))
     values = {"name": name, "slug": slug, "KEY": key, "model": meta["model"]}
     (agent_dir / "journal.md").write_text(render("journal.md", values))
@@ -441,7 +441,7 @@ def cmd_hire(argv):
     webbrowser.open(install_url)
 
     git_commit(ROOT, [record_path], f"chore: hired {name}", not args.no_push)
-    git_commit(MADANG, [source, agent_dir, workflow], f"feat: hire {name} as {meta['role']}", not args.no_push)
+    git_commit(BYEORI, [source, agent_dir, workflow], f"feat: hire {name} as {meta['role']}", not args.no_push)
     print(
         f"\nSay hello once it's installed:\n"
         f"  gh workflow run agent-{name}.yml --repo {HQ_REPO} -f prompt=\"Introduce yourself on issue N.\"\n"

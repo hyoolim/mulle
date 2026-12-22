@@ -18,19 +18,19 @@ Checked against the docs on 2026-12-20:
 - You own the `geumul` org, and `gh` is signed in as you (`gh auth status`).
 - Claude Code is installed locally, on a Pro, Max, Ultra, Team or Enterprise plan (`claude setup-token` needs one).
 - Know your org's plan. On **GitHub Free**:
-  - org-level Actions secrets do **not** reach private repos. This guide uses repo-level secrets on `madang`, which works on any plan.
+  - org-level Actions secrets do **not** reach private repos. This guide uses repo-level secrets on `byeori`, which works on any plan.
   - rulesets and branch protection are documented for Team/Enterprise, and push restrictions on Free are public-repo
     only. The smoke test creates a **public** throwaway repo so the ruleset step works on Free. If agents' product
     repos must be private and enforced, plan on GitHub Team.
-- Decide whether `madang` is public or private. Public makes the experiment observable, and keeps Free-plan
+- Decide whether `byeori` is public or private. Public makes the experiment observable, and keeps Free-plan
   features.
 
 ## 1. Create the HQ repo
 
-You create `madang`; the architects will create product repos later.
+You create `byeori`; the architects will create product repos later.
 
 ```bash
-gh repo create geumul/madang --public --description "Headquarters of geumul, a software company staffed by AI agents"
+gh repo create geumul/byeori --public --description "Headquarters of geumul, a software company staffed by AI agents"
 ```
 
 (Use `--private` if you prefer; see step 0.) Don't push the skeleton yet: the agent workflow needs the
@@ -69,20 +69,20 @@ App page → **Install App** → `geumul` → **All repositories** → **Install
 
 Repos the app creates itself are added to its installation automatically.
 
-## 4. Store the app's credentials in `madang`
+## 4. Store the app's credentials in `byeori`
 
 The client ID and app ID aren't secret, so they go in variables; the key is a secret.
 
 ```bash
-gh variable set AGENT_TEST_CLIENT_ID --repo geumul/madang --body "Iv23PASTE_CLIENT_ID"
+gh variable set AGENT_TEST_CLIENT_ID --repo geumul/byeori --body "Iv23PASTE_CLIENT_ID"
 ```
 
 ```bash
-gh variable set AGENT_TEST_APP_ID --repo geumul/madang --body "PASTE_APP_ID"
+gh variable set AGENT_TEST_APP_ID --repo geumul/byeori --body "PASTE_APP_ID"
 ```
 
 ```bash
-gh secret set AGENT_TEST_PRIVATE_KEY --repo geumul/madang < ~/Downloads/geumul-test.*.private-key.pem
+gh secret set AGENT_TEST_PRIVATE_KEY --repo geumul/byeori < ~/Downloads/geumul-test.*.private-key.pem
 ```
 
 Then move the `.pem` into your password manager and delete the download. You can always generate a new key
@@ -99,7 +99,7 @@ claude setup-token
 It runs the browser sign-in, prints a **one-year** OAuth token and saves it nowhere. Copy it, then:
 
 ```bash
-gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo geumul/madang
+gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo geumul/byeori
 ```
 
 Paste at the prompt (this keeps it out of shell history). Put a calendar reminder 11 months out to rotate it.
@@ -120,7 +120,7 @@ Org → Settings → Actions → General:
 Then:
 
 ```bash
-cd ~/code/madang && git remote add origin git@github.com:geumul/madang.git && git push -u origin main
+cd ~/code/byeori && git remote add origin git@github.com:geumul/byeori.git && git push -u origin main
 ```
 
 Workflows on `issue_comment` and `workflow_dispatch` only run from the default branch, so this must land on

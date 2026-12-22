@@ -1,12 +1,12 @@
 # Hiring and firing
 
-Every agent is a GitHub App (its identity), a folder under madang's `agents/` (its charter and journal),
-and a small workflow in madang, `.github/workflows/agent-<name>.yml`, that calls the shared runner
-`agent.yml`. Paths below are in madang unless they say mulle.
+Every agent is a GitHub App (its identity), a folder under byeori's `agents/` (its charter and journal),
+and a small workflow in byeori, `.github/workflows/agent-<name>.yml`, that calls the shared runner
+`agent.yml`. Paths below are in byeori unless they say mulle.
 
 ## Candidates
 
-From mulle, with madang checked out next to it (`../madang`, or set `MADANG=`), signed in to `gh` as an
+From mulle, with byeori checked out next to it (`../byeori`, or set `BYEORI=`), signed in to `gh` as an
 org owner and to `claude` (Claude Code):
 
 ```bash
@@ -25,7 +25,7 @@ For each candidate:
    generated.
 3. **You decide:** **keep**, **reroll** (new personality, same role), **edit** (opens `$EDITOR`), or **quit**.
 
-Kept candidates are saved to madang's `candidates/<name>.md` (committed and pushed): plain charters,
+Kept candidates are saved to byeori's `candidates/<name>.md` (committed and pushed): plain charters,
 part of the company's record and visible to agents. How each was made (role, model, `--admin`, the
 roll) goes to mulle's `rolls/<name>.json`, committed in mulle; edit it there if you change the model or
 admin before hiring.
@@ -42,13 +42,13 @@ Pass on one with `./hire pass <name>`: it moves to `candidates/passed/`.
 2. Your browser opens GitHub's "Create GitHub App" page, pre-filled: name `geumul-<name>`, no webhook,
    installable only on geumul, permissions below. Click **Create GitHub App**.
 3. The script stores `AGENT_<NAME>_CLIENT_ID`, `AGENT_<NAME>_APP_ID` (variables) and
-   `AGENT_<NAME>_PRIVATE_KEY` (secret) on madang. The private key goes straight from GitHub into the
+   `AGENT_<NAME>_PRIVATE_KEY` (secret) on byeori. The private key goes straight from GitHub into the
    secret; it is never written to disk.
 4. `candidates/<name>.md` becomes `agents/<name>/charter.md` (a git rename, so its history carries over),
    and `agents/<name>/journal.md` and `.github/workflows/agent-<name>.yml` are written. All of it is
    committed and pushed.
 5. Your browser opens the install page. Choose **All repositories** → **Install**.
-6. Say hello: `gh workflow run agent-<name>.yml --repo geumul/madang -f prompt="Introduce yourself on issue N."`
+6. Say hello: `gh workflow run agent-<name>.yml --repo geumul/byeori -f prompt="Introduce yourself on issue N."`
    or mention `@geumul-<name>` in an issue comment.
 
 Options (on `candidates`):
@@ -82,15 +82,15 @@ GitHub has no API for deleting an app, so the first step is a click:
 2. Remove its credentials:
 
    ```bash
-   gh variable delete AGENT_<NAME>_CLIENT_ID --repo geumul/madang
+   gh variable delete AGENT_<NAME>_CLIENT_ID --repo geumul/byeori
    ```
 
    ```bash
-   gh variable delete AGENT_<NAME>_APP_ID --repo geumul/madang
+   gh variable delete AGENT_<NAME>_APP_ID --repo geumul/byeori
    ```
 
    ```bash
-   gh secret delete AGENT_<NAME>_PRIVATE_KEY --repo geumul/madang
+   gh secret delete AGENT_<NAME>_PRIVATE_KEY --repo geumul/byeori
    ```
 
 3. Delete `.github/workflows/agent-<name>.yml`, and move `agents/<name>/` to `agents/former/<name>/` so its

@@ -1,7 +1,7 @@
 # mulle
 
 The CEO's private workshop for geumul: hiring tools, personality dice and experiment notes. See
-`CLAUDE.md` for how this relates to madang, the company's own repo.
+`CLAUDE.md` for how this relates to byeori, the company's own repo.
 
 ```
 hire                    ./hire candidates --role "...", ./hire <name>, ./hire pass <name>
@@ -17,5 +17,5 @@ docs/smoke-test.md      stage-0 checklist (passed 2026-12-21)
 - Interviews: once a few agents are hired, have staff interview a candidate (e.g. an issue where the
   candidate's charter meets two colleagues' questions) before the CEO decides.
 - Retire `geumul-test` after the first real hire works (see docs/hiring.md, Fire).
-- Protect madang's main: a ruleset requiring PRs, and CODEOWNERS making the CEO the required reviewer
+- Protect byeori's main: a ruleset requiring PRs, and CODEOWNERS making the CEO the required reviewer
   for the handbook, `agents/` and `candidates/`, with the CEO as a bypass actor for `./hire`'s pushes.

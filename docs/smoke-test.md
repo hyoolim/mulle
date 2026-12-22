@@ -7,7 +7,7 @@ you go.
 Keep issue #1 free for the vision. Open a throwaway issue for this:
 
 ```bash
-gh issue create --repo geumul/madang --title "Smoke test: stage 0" --body "Plumbing checks for geumul-test."
+gh issue create --repo geumul/byeori --title "Smoke test: stage 0" --body "Plumbing checks for geumul-test."
 ```
 
 Below, `N` is that issue's number.
@@ -15,21 +15,21 @@ Below, `N` is that issue's number.
 To dispatch a task from the terminal (or use Actions → "agent / test" → Run workflow):
 
 ```bash
-gh workflow run agent-test.yml --repo geumul/madang -f prompt="PASTE TASK"
+gh workflow run agent-test.yml --repo geumul/byeori -f prompt="PASTE TASK"
 ```
 
 ```bash
-gh run watch --repo geumul/madang
+gh run watch --repo geumul/byeori
 ```
 
 ## 1. Comments as its own identity (workflow_dispatch)
 
-- [ ] Dispatch: `On issue N in geumul/madang, post a comment that says "hello from geumul-test" and names the model you run on. Use gh issue comment.`
+- [ ] Dispatch: `On issue N in geumul/byeori, post a comment that says "hello from geumul-test" and names the model you run on. Use gh issue comment.`
 - [ ] Run succeeds; the comment appears under **geumul-test** with the **bot** badge, not under your account.
 - [ ] Verify:
 
   ```bash
-  gh api repos/geumul/madang/issues/N/comments --jq '.[] | [.user.login, .user.type, .performed_via_github_app.slug] | @tsv'
+  gh api repos/geumul/byeori/issues/N/comments --jq '.[] | [.user.login, .user.type, .performed_via_github_app.slug] | @tsv'
   ```
 
   Expect `geumul-test[bot]  Bot  geumul-test`.
@@ -100,24 +100,24 @@ the app token should.
 
 - [ ] From check 1 or 2: a `smoke / echo` run on `issue_comment` exists with `actor=geumul-test[bot]
       sender_type=Bot` in its summary.
-- [ ] Dispatch: `In geumul/madang, create branch smoke/trigger from main, add a file smoke/ping.md containing the current UTC time, commit it, push, and open a PR to main titled "smoke: ping". Use git to commit and push; if git push fails, use the contents API via gh api instead. Do not merge.`
+- [ ] Dispatch: `In geumul/byeori, create branch smoke/trigger from main, add a file smoke/ping.md containing the current UTC time, commit it, push, and open a PR to main titled "smoke: ping". Use git to commit and push; if git push fails, use the contents API via gh api instead. Do not merge.`
 - [ ] `smoke / echo` ran on **push** (branch `smoke/trigger`) and on **pull_request**, both with
       `actor=geumul-test[bot]`, and the PR run needed **no** "Approve and run" click.
 - [ ] The commit's author is `geumul-test[bot]`:
 
   ```bash
-  gh api repos/geumul/madang/commits/smoke/trigger --jq '[.author.login, .commit.author.name, .commit.author.email] | @tsv'
+  gh api repos/geumul/byeori/commits/smoke/trigger --jq '[.author.login, .commit.author.name, .commit.author.email] | @tsv'
   ```
 
   Expect `geumul-test[bot]`, and an email of the form `<id>+geumul-test[bot]@users.noreply.github.com`.
 
   ```bash
-  gh run list --repo geumul/madang --workflow smoke-echo.yml --limit 10
+  gh run list --repo geumul/byeori --workflow smoke-echo.yml --limit 10
   ```
 
 ## 6. Cost and limits
 
-- [ ] Note each run's duration (`gh run list --repo geumul/madang --workflow agent-test.yml`) and check your
+- [ ] Note each run's duration (`gh run list --repo geumul/byeori --workflow agent-test.yml`) and check your
       Claude usage page afterwards. This is the baseline for per-agent run-hour caps.
 
 ## Clean up
@@ -125,7 +125,7 @@ the app token should.
 - [ ] Close the PR without merging and delete the branch:
 
   ```bash
-  gh pr close smoke/trigger --repo geumul/madang --delete-branch
+  gh pr close smoke/trigger --repo geumul/byeori --delete-branch
   ```
 
 - [ ] Delete the throwaway repo (needs `delete_repo` scope: `gh auth refresh -s delete_repo`):
@@ -136,7 +136,7 @@ the app token should.
 
 - [ ] Delete `.github/workflows/smoke-echo.yml` and close issue N.
 - [ ] Keep or delete the `geumul-test` app. Deleting it removes its secrets' usefulness; also delete
-      `AGENT_TEST_*` from `madang`.
+      `AGENT_TEST_*` from `byeori`.
 
 ## Pass criteria
 
