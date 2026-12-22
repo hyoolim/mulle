@@ -1,0 +1,21 @@
+{
+  "id": "2026-12-22-product-designer",
+  "role": "product designer",
+  "candidates": [
+    "yusra",
+    "kenji",
+    "nilufar"
+  ],
+  "panel": [
+    "marisol",
+    "teodor",
+    "anouk",
+    "ines"
+  ],
+  "status": "open",
+  "interviews": {
+    "yusra": 6,
+    "kenji": 7,
+    "nilufar": 8
+  }
+}

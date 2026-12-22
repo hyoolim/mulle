@@ -17,5 +17,15 @@
     "conflict_style": "writes a long memo",
     "background": "teacher who switched careers"
   },
-  "opening": "2026-12-22-product-designer"
+  "opening": "2026-12-22-product-designer",
+  "interview": {
+    "panel": [
+      "marisol",
+      "teodor",
+      "anouk",
+      "ines"
+    ],
+    "issue": 7,
+    "run": 51073969074
+  }
 }
