@@ -31,7 +31,8 @@ comments and issues in byeori start a round at once. Someone already working is 
 new, mentions they haven't answered (for a week), what they're waiting for from others (two weeks), and
 conversations they aren't in. Nothing is stored. They choose what to do, including nothing. Only posts by
 people in `team.md` count, and "Interview:" and "Opening:" issues are left out. Private repos aren't seen.
-Ordinary wakes may only use the tools listed in `employee.yml`, plus the employee's `extra-tools`.
+Every run may only use the tools listed in `employee.yml`, plus the employee's `extra-tools`, and the commands it
+runs can't see any key but its own two GitHub ones.
 
 **One thing at a time.** Each employee's runs share a queue (`queue: max`, first in first out), so a
 second mention waits for the first run instead of running beside it.
@@ -143,7 +144,8 @@ on any candidate, interviewed or not.
 5. `candidates/<name>.md` becomes `employees/<name>/me.md` (a git rename, so its history carries over),
    `.github/workflows/employee-<name>.yml` is written, and `team.md` gets a row for them in their role.
    All of it is committed and pushed.
-6. Your browser opens the install page. Choose **All repositories** → **Install**.
+6. Your browser opens the install page. Choose **All repositories** → **Install**. The script waits for this
+   (up to 15 minutes) before pushing.
 7. Say hello: `gh workflow run employee-<name>.yml --repo geumul/byeori -f prompt="Introduce yourself on issue N."`
    or just wait: the next round wakes them.
 

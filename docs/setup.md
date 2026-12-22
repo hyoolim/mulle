@@ -106,8 +106,8 @@ gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo geumul/byeori
 Paste at the prompt (this keeps it out of shell history). Put a calendar reminder 11 months out to rotate it.
 
 Notes:
-- The token draws on **your** subscription's usage. Every agent run counts against your limits; the workflow
-  caps each run at 20 minutes and 30 turns.
+- The token draws on **your** subscription's usage. Every run counts against your limits; what
+  holds runs back is in docs/hiring.md, Usage and pausing.
 - If an `ANTHROPIC_API_KEY` secret were ever passed too, it would win over the OAuth token. Don't add one.
 
 ## 6. Check the org's Actions policy
@@ -136,5 +136,5 @@ Workflows on `issue_comment` and `workflow_dispatch` only run from the default b
 - **403 on a REST call**: the response header `X-Accepted-GitHub-Permissions` names the permission it wants.
   Add it on the app page; then accept the new permission on the org's installation page (org → Settings →
   GitHub Apps → geumul-test), or the change doesn't take effect.
-- **Comment mentions are ignored**: the mention must be `@geumul-test` as a whole word, by a user with write
-  access to the repo. Bot comments are ignored on purpose (loop guard).
+- **Comment mentions are ignored**: the mention must be the whole handle, by someone in `team.md`, outside quotes and
+  code. Runs are listed under Actions → rounds.

@@ -231,7 +231,7 @@ def current_people():
 
 
 def taken_names():
-    names = {p.name for p in EMPLOYEES.iterdir() if p.is_dir()} | {CANDIDATE_APP, STEWARD_APP}
+    names = {p.name for p in [*EMPLOYEES.iterdir(), *EMPLOYEES.glob("former/*")] if p.is_dir()} | {CANDIDATE_APP, STEWARD_APP}
     for folder in (CANDIDATES, PASSED, ROLLS):
         names.update(p.stem for p in folder.glob("*.*"))
     return names
@@ -247,7 +247,7 @@ def write_persona(role, traits, people):
     people_lines = "\n".join(people) or "- (nobody yet)"
     prompt = f"""You are writing who a job candidate is, for geumul, an experimental software company staffed
 entirely by AI employees who work through GitHub issues and pull requests. A human CEO sets direction,
-hires, and answers escalations. If hired, this becomes the employee's me.md, their identity, which they read
+and hires; employees settle disagreements among themselves. If hired, this becomes the employee's me.md, their identity, which they read
 at the start of every run and may revise as they grow.
 
 The opening is for: {role}
@@ -514,7 +514,12 @@ def git_commit(repo, paths, message, push):
     subprocess.run(["git", "-C", str(repo), "add", "-A", "--", *existing], check=True)
     subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", message, "--", *rel], check=True)
     if push:
-        subprocess.run(["git", "-C", str(repo), "push", "-q"], check=True)
+        for _ in range(3):  # someone's folder may be saved between the pull and the push
+            run(["git", "-C", str(repo), "pull", "-q", "--rebase", "--autostash"])
+            if subprocess.run(["git", "-C", str(repo), "push", "-q"]).returncode == 0:
+                break
+        else:
+            fail(f"committed in {repo.name} but couldn't push; run: git -C {repo} pull --rebase && git -C {repo} push")
     print(f"{repo.name}: committed{' and pushed' if push else ''}: {message}")
 
 
@@ -525,6 +530,8 @@ def show(text):
 def check_byeori():
     if not (BYEORI / ".git").exists() or not (BYEORI / ".github" / "workflows" / "employee.yml").exists():
         fail(f"{BYEORI} is not a byeori checkout (set BYEORI=/path/to/byeori)")
+    for repo in (BYEORI, ROOT):  # employees' folders are saved to byeori's main all the time
+        run(["git", "-C", str(repo), "pull", "-q", "--rebase", "--autostash"])
 
 
 def generate_candidates(role, count, model, web, review, opening=None):
@@ -1048,6 +1055,8 @@ def cmd_hire(argv):
     install_url = f"{app['html_url']}/installations/new"
     print(f'\nLast click: install it on {ORG} with "All repositories". Opening {install_url}')
     webbrowser.open(install_url)
+    if not wait_for_install(slug):  # before the push: the next round would wake them with no access
+        print(f"{slug} isn't installed yet. Carrying on; install it before they wake: {install_url}")
 
     git_commit(ROOT, [record_path], f"chore: hired {name}", not args.no_push)
     git_commit(BYEORI, [*moved, folder, workflow, TEAM, role_path], f"feat: hire {name} as {meta['role']}",
@@ -1063,14 +1072,14 @@ def cmd_hire(argv):
 
 
 def wait_for_install(slug, timeout_seconds=15 * 60):
-    """GitHub only accepts an app as a ruleset bypass actor once it is installed on the repo."""
+    """Whether the app got installed in time. An employee can't run without it, nor a ruleset name it."""
     print("Waiting for you to install it…", flush=True)
     for _ in range(timeout_seconds // 5):
         installed = json.loads(run(["gh", "api", f"orgs/{ORG}/installations", "--jq", "[.installations[].app_slug]"]))
         if slug in installed:
-            return
+            return True
         time.sleep(5)
-    fail(f"{slug} wasn't installed in time; install it, then run ./hire setup-steward again")
+    return False
 
 
 def cmd_setup_steward(argv):
@@ -1095,7 +1104,8 @@ def cmd_setup_steward(argv):
         print(f"Created {app['slug']} and stored its credentials on {HQ_REPO}.\n"
               f'Install it on {ORG} with "Only select repositories": byeori. Opening {install_url}')
         webbrowser.open(install_url)
-        wait_for_install(app["slug"])
+        if not wait_for_install(app["slug"]):
+            fail(f"{app['slug']} wasn't installed in time; install it, then run ./hire setup-steward again")
 
     existing = json.loads(run(["gh", "api", f"repos/{HQ_REPO}/rulesets"]))
     if any(r["name"] == "main" for r in existing):

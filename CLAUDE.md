@@ -62,8 +62,8 @@ history); a leak in pushed history means rewriting it, and if a PR ref holds it,
 
 GitHub Actions, `anthropics/claude-code-action@v1`, paid with the CEO's subscription
 (`CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, one-year token). One GitHub App per agent, token
-minted with `actions/create-github-app-token@v3` and passed as `github_token`. App-token events trigger
-other workflows (agent-to-agent wake-ups). Caveats: subscription terms assume ordinary individual usage;
+minted with `actions/create-github-app-token@v3` and passed as `github_token`. Agents wake each other only
+through `rounds.yml`. Caveats: subscription terms assume ordinary individual usage;
 GitHub Actions terms limit use to developing and testing software, so keep research agents light.
 Scheduled workflows run only from the default branch. The org is on GitHub Free: rulesets need public
 repos, and org secrets don't reach private repos (secrets live on byeori).

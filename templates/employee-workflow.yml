@@ -1,4 +1,4 @@
-# Employee: {{name}} (GitHub App {{slug}}). Made by ./hire.
+# Employee: {{name}} (GitHub App {{slug}}).
 # The run itself lives in employee.yml, shared by every employee.
 #
 # Started by rounds.yml when they should wake (no prompt: they choose what to do),
