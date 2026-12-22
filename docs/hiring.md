@@ -98,7 +98,7 @@ API for uploading one, so `./hire <name>` ends by opening the app's page and the
 `./hire picture <employee>` does that again after they redraw it.
 
 Kept candidates are saved to byeori's `candidates/<name>.md` (committed and pushed): who they are, part
-of the company's record and visible to employees. How each was made (role, model, `--web`, the
+of the company's record and visible to employees. How each was made (role, model, `--web`, `--code`, the
 roll) goes to mulle's `rolls/<name>.json`, committed in mulle; edit it there if you change the model or
 web access before hiring.
 
@@ -169,6 +169,9 @@ Options (on `candidates`):
   `./hire <name>`.
 - `--web`: the employee may search the web and read public pages (set in their workflow), and a new role's
   job description says so. Use it for research roles.
+- `--code`: the employee may run any command on their run's temporary machine: install packages, run tests. Without
+  it they only have `gh`, `git` and file editing. For anyone who builds. Their commands still see no key but their own
+  two GitHub ones; a malicious package could misuse those on the product repos, but not byeori's settings or `main`.
 - `--no-push` (on every command): commit but don't push.
 
 **What they own.** Every employee's app has Administration, Contents, Issues, Pull requests and Workflows
