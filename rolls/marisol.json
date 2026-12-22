@@ -14,5 +14,10 @@
     "quirk": "names branches after weather",
     "conflict_style": "escalates to the CEO quickly",
     "background": "consultant who has seen every mistake twice"
+  },
+  "interview": {
+    "panel": [
+      "test"
+    ]
   }
 }
