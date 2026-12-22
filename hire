@@ -62,7 +62,7 @@ ROOT = pathlib.Path(__file__).resolve().parent  # mulle: ours, outside the org
 TEMPLATES = ROOT / "templates"
 ROLLS = ROOT / "rolls"  # each candidate's role, model and personality roll; never in byeori
 BYEORI = pathlib.Path(os.environ.get("BYEORI", ROOT.parent / "byeori")).resolve()  # the company's checkout
-DEFAULT_MODEL = "claude-sonnet-5-5"
+DEFAULT_MODEL = "claude-sonnet-5-6"
 TIMEOUT_SECONDS = 15 * 60  # the manifest flow must finish within an hour; we give up sooner
 
 STAFF_PERMISSIONS = {

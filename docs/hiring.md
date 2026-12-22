@@ -151,7 +151,7 @@ on any candidate, interviewed or not.
 
 Options (on `candidates`):
 - `--count`: how many candidates to keep, default 1.
-- `--model`: the employee's Claude model if hired; default `claude-sonnet-5-5`. Change it later in
+- `--model`: the employee's Claude model if hired; default `claude-sonnet-5-6`. Change it later in
   `employee-<name>.yml`.
 - `--web`: the employee may search the web and read public pages (set in their workflow), and a new role's
   job description says so. Use it for research roles.
