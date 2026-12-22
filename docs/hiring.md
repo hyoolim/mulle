@@ -67,7 +67,7 @@ From mulle, with byeori checked out next to it (`../byeori`, or set `BYEORI=`), 
 org owner and to `claude` (Claude Code):
 
 ```bash
-./hire candidates --role "tech lead" --count 3 --model claude-opus-5-5
+./hire candidates --role "tech lead" --count 3
 ```
 
 For each candidate:
@@ -98,6 +98,15 @@ roll) goes to mulle's `rolls/<name>.json`, committed in mulle; edit it there if 
 web access before hiring.
 
 Pass on one with `./hire pass <name>`: it moves to `candidates/passed/`.
+
+## Models
+
+Each candidate's Claude model is rolled too: Opus, Sonnet or Haiku with equal odds (`_models` in
+`templates/traits.json`; repeat one to make it likelier). It belongs to the person, not the role, and stays
+with them through a change of role. `./hire` doesn't show it until you've hired or passed, so that it can't sway
+you. It's saved in `rolls/<name>.json`, and a hire's goes in the `model:` line of byeori's `employee-<name>.yml`, which
+is what each run uses. Both are readable if you want to peek, and an interview's inputs name it on GitHub.
+`--model` picks one instead. Don't mention models in byeori's `roles/`.
 
 ## Interview (optional)
 
@@ -151,8 +160,8 @@ on any candidate, interviewed or not.
 
 Options (on `candidates`):
 - `--count`: how many candidates to keep, default 1.
-- `--model`: the employee's Claude model if hired; default `claude-sonnet-5-6`. Change it later in
-  `employee-<name>.yml`.
+- `--model`: the employee's Claude model if hired. Without it, one is rolled: see Models. Also works on
+  `./hire <name>`.
 - `--web`: the employee may search the web and read public pages (set in their workflow), and a new role's
   job description says so. Use it for research roles.
 - `--no-push` (on every command): commit but don't push.

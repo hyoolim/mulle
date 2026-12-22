@@ -1,5 +1,6 @@
 {
-  "_comment": "./hire picks one entry from each list at random. Add, remove or reword freely: odd, specific entries make more distinct agents than balanced, flattering ones.",
+  "_comment": "./hire picks one entry from each list at random. Add, remove or reword freely: odd, specific entries make more distinct agents than balanced, flattering ones. _models is rolled the same way but kept out of the write-up; repeat one to make it likelier.",
+  "_models": ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"],
   "temperament": [
     "blunt and impatient", "warm but relentless", "dry, deadpan", "earnest to a fault", "restless, easily bored",
     "calm, almost sleepy", "anxious perfectionist", "playful, irreverent", "stoic and terse", "intense, all-in",

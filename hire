@@ -5,7 +5,7 @@
         The usual way. Writes candidates, has staff interview each one, has the panel's lead rank
         them, and prints the summary. You only hire: ./hire NAME (the others are passed), or
         ./hire close OPENING for no hire. With nobody on staff yet, it stops after the candidates.
-    ./hire NAME
+    ./hire NAME [--model M]
         Hire candidate NAME: you click "Create GitHub App" (pre-filled from a manifest) and "Install";
         its credentials are stored on byeori, candidates/NAME.md becomes employees/NAME/me.md, and
         team.md gets a row for them in their role.
@@ -62,7 +62,6 @@ ROOT = pathlib.Path(__file__).resolve().parent  # mulle: ours, outside the org
 TEMPLATES = ROOT / "templates"
 ROLLS = ROOT / "rolls"  # each candidate's role, model and personality roll; never in byeori
 BYEORI = pathlib.Path(os.environ.get("BYEORI", ROOT.parent / "byeori")).resolve()  # the company's checkout
-DEFAULT_MODEL = "claude-sonnet-5-6"
 TIMEOUT_SECONDS = 15 * 60  # the manifest flow must finish within an hour; we give up sooner
 
 STAFF_PERMISSIONS = {
@@ -207,6 +206,13 @@ def roll_traits():
     traits = json.loads((TEMPLATES / "traits.json").read_text())
     dice = random.SystemRandom()
     return {axis: dice.choice(options) for axis, options in traits.items() if not axis.startswith("_")}
+
+
+def roll_model():
+    """Which Claude model they are for good: theirs, like the traits, whatever their role."""
+    model = random.SystemRandom().choice(json.loads((TEMPLATES / "traits.json").read_text())["_models"])
+    check_model(model)
+    return model
 
 
 def excerpt(path):
@@ -537,6 +543,7 @@ def check_byeori():
 def generate_candidates(role, count, model, web, review, opening=None):
     """Roll and write up candidates until `count` are kept: [(candidate path, roll path)].
 
+    Without a model, each one's is rolled and not shown, so it can't sway the CEO.
     With review the CEO keeps, rerolls or edits each one; without, every valid one is kept.
     """
     CANDIDATES.mkdir(exist_ok=True)
@@ -577,7 +584,7 @@ def generate_candidates(role, count, model, web, review, opening=None):
         path.write_text(with_picture(text, picture[0]) if picture else text)
         if picture:
             path.with_suffix(".svg").write_text(picture[1])
-        record = {"name": name, "role": role, "role_slug": role_slug(role), "model": model, "web": web,
+        record = {"name": name, "role": role, "role_slug": role_slug(role), "model": model or roll_model(), "web": web,
                   "status": "candidate", "traits": traits}
         if opening:
             record["opening"] = opening
@@ -604,7 +611,7 @@ def check_model(model):
 def candidate_arguments(parser, count):
     parser.add_argument("--role", required=True, help='the job in a few words, e.g. "tech lead"')
     parser.add_argument("--count", type=int, default=count, help=f"how many candidates, default {count}")
-    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"the agent's model if hired, default {DEFAULT_MODEL}")
+    parser.add_argument("--model", help="the agent's model if hired; default: rolled, and shown once you hire or pass")
     parser.add_argument("--web", action="store_true", help="if hired: may search the web and read pages")
     parser.add_argument("--no-push", action="store_true", help="commit but don't push")
 
@@ -613,8 +620,9 @@ def cmd_candidates(argv):
     parser = argparse.ArgumentParser(prog="hire candidates", description="Write candidates for a role, one by one.")
     candidate_arguments(parser, 1)
     args = parser.parse_args(argv)
-    check_model(args.model)
     check_byeori()
+    if args.model:
+        check_model(args.model)
     kept = generate_candidates(args.role, args.count, args.model, args.web, review=True)
     if not kept:
         print("No candidates kept.")
@@ -823,8 +831,9 @@ def cmd_opening(argv):
     parser.add_argument("--panel", help="comma-separated staff, 1 to 3, the first leads; default: all staff if 3 or fewer")
     parser.add_argument("--review", action="store_true", help="keep / reroll / edit each candidate before interviews")
     args = parser.parse_args(argv)
-    check_model(args.model)
     check_byeori()
+    if args.model:
+        check_model(args.model)
     run(["gh", "auth", "status"])
     panel = resolve_panel(args.panel)
     if panel:
@@ -971,6 +980,7 @@ def pass_candidate(name, push, settle=True):
     save_roll(record_path, record)
     git_commit(ROOT, [record_path], f"chore: pass on {name}", push)
     git_commit(BYEORI, moved, f"chore: pass on candidate {name}", push)
+    print(f"{name} was {record['model']}.")
     if settle and record.get("opening"):
         settle_opening(record["opening"], None, push)
 
@@ -998,6 +1008,7 @@ def cmd_hire(argv):
         epilog='Usually after an opening: ./hire opening --role "tech lead"',
     )
     parser.add_argument("name", help="a candidate in byeori/candidates/<name>.md")
+    parser.add_argument("--model", help="instead of the one in their record")
     parser.add_argument("--no-push", action="store_true", help="commit but don't push")
     args = parser.parse_args(argv)
     check_byeori()
@@ -1007,6 +1018,9 @@ def cmd_hire(argv):
     if not valid_name(name) or not source.exists():
         fail(f"no candidate byeori/candidates/{name}.md (see ./hire candidates --help)")
     record_path, meta = read_roll(name)
+    if args.model:
+        check_model(args.model)
+        meta["model"] = args.model
     me = source.read_text()
     key = name.upper().replace("-", "_")
     folder = EMPLOYEES / name
@@ -1017,7 +1031,7 @@ def cmd_hire(argv):
     run(["gh", "auth", "status"])
 
     show(me)
-    print(f"Role: {meta['role']}. Model: {meta['model']}. "
+    print(f"Role: {meta['role']}. "
           f"Web: {'yes' if meta.get('web') else 'no'}.")
     if input(f"Hire {name}? [y/N] ").strip().lower() != "y":
         fail("nothing hired.")
@@ -1064,6 +1078,7 @@ def cmd_hire(argv):
     if meta.get("opening"):
         settle_opening(meta["opening"], name, not args.no_push)
     offer_upload(name, slug)
+    print(f"\n{name} is {meta['model']}.")
     print(
         f"\nSay hello once it's installed:\n"
         f"  gh workflow run employee-{name}.yml --repo {HQ_REPO} -f prompt=\"Introduce yourself on issue N.\"\n"
