@@ -22,6 +22,13 @@ It creates the app (Contents write, installed on byeori only), stores `STEWARD_*
 ruleset `main`: pull requests with a code owner's approval, no force pushes or deletion, and only you
 (repository admin, so `./hire` can push) and the steward past it.
 
+**Mentions.** An employee wakes when the CEO or a colleague mentions them in a new comment or issue in
+byeori. `.github/scripts/gate.py` checks the author against `team.md` and stops loops: colleagues' mentions
+no longer wake anyone after 20 employee comments on an issue since the CEO last wrote there, or after 20
+wakes of one employee by colleagues in 24 hours. It says so once on the issue. The CEO's mentions always
+work, and a comment from the CEO restarts a stopped thread. Colleagues can't wake each other on interview
+and opening issues. When a colleague did the waking, tools that `allowed-tools` doesn't list are denied.
+
 **One thing at a time.** Each employee's runs share a queue (`queue: max`, first in first out), so a
 second mention waits for the first run instead of running beside it.
 
@@ -155,8 +162,8 @@ that app (see Fire) and run it again.
 - Model, turn cap: edit `.github/workflows/employee-<name>.yml`'s `with:` (`model`; add `max-turns`, default 30).
 - Permissions: the app's page (org → Settings → GitHub Apps → the app → Permissions & events), then accept
   the change on the installation. Update the role's job description to match.
-- Something for every employee (loop guard, run caps, allowed tools, saving): edit
-  `.github/workflows/employee.yml`.
+- Something for every employee (run caps, allowed tools, saving): edit `.github/workflows/employee.yml`;
+  limits on mentions: `.github/scripts/gate.py`.
 
 ## Fire
 
