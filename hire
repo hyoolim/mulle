@@ -9,9 +9,15 @@
         Hire candidate NAME: you click "Create GitHub App" (pre-filled from a manifest) and "Install";
         its credentials are stored on byeori, and candidates/NAME.md becomes agents/NAME/charter.md.
 
-Runs from mulle against a byeori checkout: ../byeori, or set BYEORI=/path/to/byeori.
+    ./hire interview NAME [--panel a,b,c]
+        Staff interview candidate NAME on an issue and recommend hire or pass; you still decide,
+        with ./hire NAME or ./hire pass NAME. Hiring without an interview stays possible.
     ./hire pass NAME
         Pass on a candidate; it moves to candidates/passed/ for the record.
+    ./hire setup-interviews
+        Once: create the geumul-candidate app that candidates speak through in interviews.
+
+Runs from mulle against a byeori checkout: ../byeori, or set BYEORI=/path/to/byeori.
 
 See docs/hiring.md. Needs: python3, gh (signed in as an org owner), claude (signed in). No other dependencies.
 """
@@ -49,6 +55,8 @@ BASE_PERMISSIONS = {
     "pull_requests": "write",
 }
 ADMIN_PERMISSIONS = {"administration": "write"}  # create repos, set rulesets / branch protection
+CANDIDATE_APP = "candidate"  # geumul-candidate: every candidate speaks through it in interviews
+CANDIDATE_PERMISSIONS = {"metadata": "read", "contents": "read", "issues": "write"}
 ADMIN_CHARTER_LINE = (
     "- You may create repositories in the geumul org and set rulesets or branch protection on them."
 )
@@ -76,13 +84,17 @@ def render(template_name, values):
     return text
 
 
-def manifest(name, redirect_url, admin):
+def staff_permissions(admin):
     permissions = dict(BASE_PERMISSIONS)
     if admin:
         permissions.update(ADMIN_PERMISSIONS)
+    return permissions
+
+
+def manifest(name, redirect_url, permissions, description):
     return {
         "name": f"{ORG}-{name}",
-        "description": f"{name}, an agent of the {ORG} company.",
+        "description": description,
         "url": f"https://github.com/{ORG}",
         # Actions does the triggering; the app needs no webhook.
         "hook_attributes": {"url": f"https://github.com/{ORG}", "active": False},
@@ -93,7 +105,7 @@ def manifest(name, redirect_url, admin):
     }
 
 
-def register_app(name, admin):
+def register_app(name, permissions, description):
     """Run GitHub's manifest flow through a one-shot local server; return the conversion code."""
     state = secrets.token_urlsafe(24)
     found = {}
@@ -116,7 +128,7 @@ def register_app(name, admin):
             params = dict(p.split("=", 1) for p in query.split("&") if "=" in p)
             if path == "/":
                 port = self.server.server_address[1]
-                app_manifest = manifest(name, f"http://127.0.0.1:{port}/callback", admin)
+                app_manifest = manifest(name, f"http://127.0.0.1:{port}/callback", permissions, description)
                 action = f"https://github.com/organizations/{ORG}/settings/apps/new?state={state}"
                 self.reply(
                     "<!doctype html><title>hire</title>"
@@ -202,7 +214,7 @@ def current_people():
 
 
 def taken_names():
-    names = {p.name for p in (BYEORI / "agents").iterdir() if p.is_dir()}
+    names = {p.name for p in (BYEORI / "agents").iterdir() if p.is_dir()} | {CANDIDATE_APP}
     for folder in (CANDIDATES, PASSED, ROLLS):
         names.update(p.stem for p in folder.glob("*.*"))
     return names
@@ -360,7 +372,7 @@ def cmd_candidates(argv):
         names = ", ".join(p.stem for p in kept)
         git_commit(ROOT, records, f"chore: roll candidates for {args.role}: {names}", not args.no_push)
         git_commit(BYEORI, kept, f"chore: candidates for {args.role}: {names}", not args.no_push)
-        print("\nHire one with ./hire <name>; pass with ./hire pass <name>.")
+        print("\nInterview with ./hire interview <name>, or decide now: ./hire <name> or ./hire pass <name>.")
     else:
         print("No candidates kept.")
 
@@ -379,6 +391,7 @@ def cmd_pass(argv):
     target = PASSED / source.name
     subprocess.run(["git", "-C", str(BYEORI), "mv", str(source), str(target)], check=True)
     record["status"] = "passed"
+    close_interview(args.name, record, "passed")
     save_roll(record_path, record)
     git_commit(ROOT, [record_path], f"chore: pass on {args.name}", not args.no_push)
     git_commit(BYEORI, [source, target], f"chore: pass on candidate {args.name}", not args.no_push)
@@ -413,7 +426,7 @@ def cmd_hire(argv):
     if input(f"Hire {name}? [y/N] ").strip().lower() != "y":
         fail("nothing hired.")
 
-    code = register_app(name, meta["admin"])
+    code = register_app(name, staff_permissions(meta["admin"]), f"{name}, an agent of the {ORG} company.")
     app = convert(code)
     slug, client_id, app_id = app["slug"], app["client_id"], str(app["id"])
     print(f"Created app {slug} (id {app_id}).")
@@ -434,6 +447,7 @@ def cmd_hire(argv):
     workflow.write_text(render("agent-workflow.yml", values))
 
     meta.update({"status": "hired", "app_slug": slug, "app_id": app_id})
+    close_interview(name, meta, "hired")
     save_roll(record_path, meta)
 
     install_url = f"{app['html_url']}/installations/new"
@@ -449,12 +463,126 @@ def cmd_hire(argv):
     )
 
 
+# --- interviews: staff interview a candidate on an issue; the CEO still decides -----------------
+
+def staff():
+    """Agents on staff: a charter and a workflow. The plumbing test agent counts, for testing."""
+    return sorted(p.parent.name for p in (BYEORI / "agents").glob("*/charter.md")
+                  if (BYEORI / ".github" / "workflows" / f"agent-{p.parent.name}.yml").exists())
+
+
+def open_interview(name):
+    """The open interview issue for this candidate, with its comments, or None."""
+    found = json.loads(run(["gh", "issue", "list", "--repo", HQ_REPO, "--state", "open", "--search",
+                            f'"Interview: {name}" in:title', "--json", "number,title"]))
+    numbers = [i["number"] for i in found if i["title"] == f"Interview: {name}"]
+    if not numbers:
+        return None
+    return json.loads(run(["gh", "issue", "view", str(max(numbers)), "--repo", HQ_REPO,
+                           "--json", "number,comments"]))
+
+
+def recommendation(issue):
+    """hire / pass from the lead's last decision comment, or None if the panel hasn't decided."""
+    for comment in reversed(issue["comments"]):
+        match = re.match(r"\s*decision:\s*recommend\s+(hire|pass)\b", comment["body"], re.I)
+        if match:
+            return match.group(1).lower()
+    return None
+
+
+def close_interview(name, meta, outcome):
+    """Record the panel's recommendation next to the CEO's decision, and close the interview issue."""
+    issue = open_interview(name)
+    if not issue:
+        meta.setdefault("path", "direct")
+        return
+    recommended = recommendation(issue)
+    meta["path"] = "interview"
+    meta.setdefault("interview", {}).update({"issue": issue["number"], "recommendation": recommended})
+    verb = "hire" if outcome == "hired" else "pass on"
+    note = "" if recommended else " before the panel's decision"
+    run(["gh", "issue", "close", str(issue["number"]), "--repo", HQ_REPO,
+         "--comment", f"CEO: I {verb} {name}{note}. Thank you, panel."])
+    print(f"Closed interview #{issue['number']} (panel recommended: {recommended or 'nothing yet'}).")
+
+
+def cmd_interview(argv):
+    parser = argparse.ArgumentParser(
+        prog="hire interview", description="Have staff interview a candidate and recommend hire or pass.",
+        epilog="About 2 runs per panelist per round, plus the candidate's: keep panels small.")
+    parser.add_argument("name", help="a candidate in byeori/candidates/<name>.md")
+    parser.add_argument("--panel", help="comma-separated staff, 1 to 3, the first leads; default: all staff if 3 or fewer")
+    parser.add_argument("--no-push", action="store_true", help="commit but don't push")
+    args = parser.parse_args(argv)
+    check_byeori()
+    name = args.name
+    if not valid_name(name) or not (CANDIDATES / f"{name}.md").exists():
+        fail(f"no candidate byeori/candidates/{name}.md")
+    record_path, meta = read_roll(name)
+    on_staff = staff()
+    if args.panel:
+        panel = [n.strip() for n in args.panel.split(",") if n.strip()]
+    else:
+        panel = [n for n in on_staff if n != "test"]
+        if not 1 <= len(panel) <= 3:
+            fail(f"pick a panel of 1 to 3 with --panel (staff: {', '.join(on_staff) or 'nobody'})")
+    if not 1 <= len(panel) <= 3 or len(set(panel)) != len(panel):
+        fail("the panel is 1 to 3 different staff")
+    for member in panel:
+        if member not in on_staff:
+            fail(f"{member} is not on staff (staff: {', '.join(on_staff)})")
+    if subprocess.run(["gh", "variable", "get", "AGENT_CANDIDATE_CLIENT_ID", "--repo", HQ_REPO],
+                      capture_output=True).returncode != 0:
+        fail("the geumul-candidate app isn't set up yet: run ./hire setup-interviews")
+    if open_interview(name):
+        fail(f"{name} already has an open interview")
+    run(["git", "-C", str(BYEORI), "fetch", "-q", "origin", "main"])
+    if subprocess.run(["git", "-C", str(BYEORI), "diff", "--quiet", "origin/main", "--", f"candidates/{name}.md"]
+                      ).returncode != 0 or subprocess.run(
+            ["git", "-C", str(BYEORI), "cat-file", "-e", f"origin/main:candidates/{name}.md"]).returncode != 0:
+        fail(f"commit and push candidates/{name}.md first: the interview reads it from GitHub")
+
+    run(["gh", "workflow", "run", "interview.yml", "--repo", HQ_REPO, "-f", f"candidate={name}",
+         "-f", f"panel={','.join(panel)}", "-f", f"candidate-model={meta['model']}"])
+    meta["interview"] = {"panel": panel}
+    save_roll(record_path, meta)
+    git_commit(ROOT, [record_path], f"chore: interview {name} with {', '.join(panel)}", not args.no_push)
+    print(f"Interview started: panel {', '.join(panel)} ({panel[0]} leads). It opens an issue \"Interview: {name}\".\n"
+          f"Watch: gh run list --repo {HQ_REPO} --workflow interview.yml\n"
+          f"Then decide: ./hire {name}  or  ./hire pass {name}")
+
+
+def cmd_setup_interviews(argv):
+    parser = argparse.ArgumentParser(
+        prog="hire setup-interviews", description="Once: create the geumul-candidate app for interviews.")
+    parser.parse_args(argv)
+    check_byeori()
+    if subprocess.run(["gh", "variable", "get", "AGENT_CANDIDATE_CLIENT_ID", "--repo", HQ_REPO],
+                      capture_output=True).returncode == 0:
+        fail("already set up (AGENT_CANDIDATE_CLIENT_ID exists on byeori)")
+    code = register_app(CANDIDATE_APP, CANDIDATE_PERMISSIONS,
+                        f"Job candidates interviewing at {ORG}. Reads the repo, comments on issues.")
+    app = convert(code)
+    run(["gh", "variable", "set", "AGENT_CANDIDATE_CLIENT_ID", "--repo", HQ_REPO, "--body", app["client_id"]])
+    run(["gh", "variable", "set", "AGENT_CANDIDATE_APP_ID", "--repo", HQ_REPO, "--body", str(app["id"])])
+    run(["gh", "secret", "set", "AGENT_CANDIDATE_PRIVATE_KEY", "--repo", HQ_REPO], input_text=app["pem"])
+    install_url = f"{app['html_url']}/installations/new"
+    print(f"Created {app['slug']} and stored its credentials on {HQ_REPO}.\n"
+          f'Last click: install it on {ORG} with "Only select repositories": byeori. Opening {install_url}')
+    webbrowser.open(install_url)
+
+
 def main():
     argv = sys.argv[1:]
     if argv and argv[0] == "candidates":
         cmd_candidates(argv[1:])
     elif argv and argv[0] == "pass":
         cmd_pass(argv[1:])
+    elif argv and argv[0] == "interview":
+        cmd_interview(argv[1:])
+    elif argv and argv[0] == "setup-interviews":
+        cmd_setup_interviews(argv[1:])
     else:
         cmd_hire(argv)
 

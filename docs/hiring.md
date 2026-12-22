@@ -20,8 +20,7 @@ For each candidate:
    style, background). Edit those lists to change what kinds of people you get.
 2. **Claude writes it up as a charter.** The local `claude` CLI (your subscription, Opus) turns the role
    and the roll into the Role, Values, Voice and Working-with-others sections and picks a name. It is told
-   who is already on staff or in the candidate pool, and to make this one clearly different. The roll is
-   kept as a comment at the top. Permissions and memory are fixed text from `templates/charter.md`, never
+   who is already on staff or in the candidate pool, and to make this one clearly different. Permissions and memory are fixed text from `templates/charter.md`, never
    generated.
 3. **You decide:** **keep**, **reroll** (new personality, same role), **edit** (opens `$EDITOR`), or **quit**.
 
@@ -31,6 +30,34 @@ roll) goes to mulle's `rolls/<name>.json`, committed in mulle; edit it there if 
 admin before hiring.
 
 Pass on one with `./hire pass <name>`: it moves to `candidates/passed/`.
+
+## Interview (optional)
+
+Skip this for the first hires, or whenever you want a direct hire (a referral, say): `./hire <name>` works
+on any candidate, interviewed or not.
+
+```bash
+./hire setup-interviews          # once: creates geumul-candidate
+./hire interview marisol --panel kofi,ines
+```
+
+- **Setup, once:** creates the `geumul-candidate` app (Metadata and Contents read, Issues write), the voice
+  every candidate speaks through, and stores `AGENT_CANDIDATE_*` on byeori. Install it on **byeori only**.
+  It is woken by nothing but the interview workflow.
+- **The panel:** 1 to 3 staff, the first leads; without `--panel`, all staff if there are 3 or fewer (the
+  test agent only when named).
+- **What happens:** `.github/workflows/interview.yml` opens an issue "Interview: <name>" and runs fixed
+  rounds, one run each: every panelist asks (at most 2 questions), the candidate answers, every panelist
+  follows up, the candidate answers, the other panelists give hire-or-pass views, and the lead posts
+  `decision: recommend hire|pass` mentioning you. Fixed rounds mean no agent wakes another, so nothing
+  loops. A panel of 2 is 8 runs.
+- **The candidate** runs on the model in its roll, from its charter in `candidates/`, with only
+  `gh issue view` and `gh issue comment`, and is told it isn't staff: no journal, no changes.
+- **Panelists** keep no journal while asking; they add one entry at the end.
+- **You decide** with `./hire <name>` or `./hire pass <name>` as usual. Either one closes the interview
+  issue with your decision and records the panel's recommendation in the roll (`path: interview`,
+  `interview.recommendation`), so you can later compare recommendations, your calls, and how hires
+  worked out. A hire without an interview is recorded as `path: direct`.
 
 ## Hire
 
@@ -44,11 +71,13 @@ Pass on one with `./hire pass <name>`: it moves to `candidates/passed/`.
 3. The script stores `AGENT_<NAME>_CLIENT_ID`, `AGENT_<NAME>_APP_ID` (variables) and
    `AGENT_<NAME>_PRIVATE_KEY` (secret) on byeori. The private key goes straight from GitHub into the
    secret; it is never written to disk.
-4. `candidates/<name>.md` becomes `agents/<name>/charter.md` (a git rename, so its history carries over),
+4. If the candidate was interviewed, the interview issue is closed with your decision and the panel's
+   recommendation goes in the roll.
+5. `candidates/<name>.md` becomes `agents/<name>/charter.md` (a git rename, so its history carries over),
    and `agents/<name>/journal.md` and `.github/workflows/agent-<name>.yml` are written. All of it is
    committed and pushed.
-5. Your browser opens the install page. Choose **All repositories** → **Install**.
-6. Say hello: `gh workflow run agent-<name>.yml --repo geumul/byeori -f prompt="Introduce yourself on issue N."`
+6. Your browser opens the install page. Choose **All repositories** → **Install**.
+7. Say hello: `gh workflow run agent-<name>.yml --repo geumul/byeori -f prompt="Introduce yourself on issue N."`
    or mention `@geumul-<name>` in an issue comment.
 
 Options (on `candidates`):
