@@ -4,6 +4,30 @@ Every agent is a GitHub App (its identity), a folder under byeori's `agents/` (i
 and a small workflow in byeori, `.github/workflows/agent-<name>.yml`, that calls the shared runner
 `agent.yml`. Paths below are in byeori unless they say mulle.
 
+## Openings: the usual way
+
+```bash
+./hire opening --role "tech lead" --count 3 [--panel kofi,ines] [--review] [--model M] [--admin]
+```
+
+1. **Candidates** are written as below, but kept without asking (`--review` to keep / reroll / edit each).
+2. **Interviews:** for each candidate an issue "Interview: <name>" is opened as you and the panel
+   interviews them (see Interview), all candidates at once.
+3. **Comparison:** once every interview is done, an issue "Opening: <role>" is opened as you, and the
+   panel's lead reads all the interviews and posts `decision: rank: a, b, c`, why, and which one (if any)
+   the panel recommends.
+4. **Summary:** the command prints each candidate's recommendation, the ranking and the links. It waits
+   for all of this (about 10 minutes); Ctrl-C is safe, and `./hire compare <opening>` picks it up again.
+5. **You hire** with `./hire <name>`: the other candidates are passed and every issue of the opening is
+   closed with your decision. No hire: `./hire close <opening>`.
+
+With nobody on staff yet (no panel), it stops after the candidates; read them and hire or pass by hand.
+Each opening is recorded in mulle's `openings/<date>-<role>.json` (candidates, panel, issues, ranking,
+outcome), and each candidate's roll names its opening. A panel of 2 and 3 candidates is about 25 runs.
+
+The steps below are also commands of their own, for a direct hire (the first hires, a referral) or for
+hand-picking.
+
 ## Candidates
 
 From mulle, with byeori checked out next to it (`../byeori`, or set `BYEORI=`), signed in to `gh` as an

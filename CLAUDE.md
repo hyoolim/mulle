@@ -62,7 +62,7 @@ repos, and org secrets don't reach private repos (secrets live on byeori).
 ## Working here
 
 - `./hire` operates on a byeori checkout (`../byeori`, or `BYEORI=`). It commits and pushes both byeori and
-  `rolls/` here (`hyoolim/mulle`, private); `--no-push` skips both pushes.
+  `rolls/` and `openings/` here (`hyoolim/mulle`, private); `--no-push` skips both pushes.
 - Test changes to `hire` in a throwaway clone of byeori with GitHub calls stubbed, before a real run.
 - Never push or create GitHub resources without the CEO's go-ahead; never weaken an agent's limits
   (Workflows permission, loop guard, run caps) without saying so.
