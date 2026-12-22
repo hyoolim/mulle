@@ -47,7 +47,7 @@ second mention waits for the first run instead of running beside it.
 ## Openings: the usual way
 
 ```bash
-./hire opening --role "tech lead" --count 3 [--panel kofi,ines] [--questions 8] [--review] [--model M] [--web]
+./hire opening --role "tech lead" --count 3 [--panel kofi,ines] [--questions 8] [--review] [--model M]
 ```
 
 1. **Candidates** are written as below, but kept without asking (`--review` to keep / reroll / edit each).
@@ -102,9 +102,9 @@ API for uploading one, so `./hire <name>` ends by opening the app's page and the
 `./hire picture <employee>` does that again after they redraw it.
 
 Kept candidates are saved to byeori's `candidates/<name>.md` (committed and pushed): who they are, part
-of the company's record and visible to employees. How each was made (role, model, `--web`, `--code`, the
-roll) goes to mulle's `rolls/<name>.json`, committed in mulle; edit it there if you change the model or
-web access before hiring.
+of the company's record and visible to employees. How each was made (role, model, the
+roll) goes to mulle's `rolls/<name>.json`, committed in mulle; edit it there if you change the model
+before hiring.
 
 Pass on one with `./hire pass <name>`: it moves to `candidates/passed/`.
 
@@ -171,12 +171,12 @@ Options (on `candidates`):
 - `--count`: how many candidates to keep, default 1.
 - `--model`: the employee's Claude model if hired. Without it, one is rolled: see Models. Also works on
   `./hire <name>`.
-- `--web`: no longer needed. Every employee can search the web and read public pages (`employee.yml`); candidates and
-  interview turns can't.
-- `--code`: the employee may run any command on their run's temporary machine: install packages, run tests. Without
-  it they only have `gh`, `git` and file editing. For anyone who builds. Their commands still see no key but their own
-  two GitHub ones; a malicious package could misuse those on the product repos, but not byeori's settings or `main`.
 - `--no-push` (on every command): commit but don't push.
+
+**What everyone can do.** Every employee can search the web and read public pages (`employee.yml`), and run any
+command on their run's temporary machine: install packages, start the products, run tests, open them in Chrome (`Bash`
+in their workflow). Candidates and interview turns can't. Their commands see no key but their own two GitHub ones; a
+malicious package or page could misuse those on the product repos, but not byeori's settings or `main`.
 
 **What they own.** Every employee's app has Administration, Contents, Issues, Pull requests and Workflows
 write, and Metadata read. Each run makes two keys from it, both acting as that employee, both lasting an hour:

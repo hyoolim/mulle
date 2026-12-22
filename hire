@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hiring for the geumul company.
 
-    ./hire opening --role "tech lead" [--count 3] [--panel a,b] [--questions 8] [--review] [--model M] [--web] [--code]
+    ./hire opening --role "tech lead" [--count 3] [--panel a,b] [--questions 8] [--review] [--model M]
         The usual way. Writes candidates, has staff interview each one, has the panel's lead rank
         them, and prints the summary. You only hire: ./hire NAME (the others are passed), or
         ./hire close OPENING for no hire. With nobody on staff yet, it stops after the candidates.
@@ -17,7 +17,7 @@
         Hold all new work, yours included, until you resume. Runs already going finish.
 
   Building blocks, for direct or network hires and hand-picking:
-    ./hire candidates --role "tech lead" [--count 3] [--model M] [--web] [--code]
+    ./hire candidates --role "tech lead" [--count 3] [--model M]
         Write candidates one by one; keep / reroll / edit each.
     ./hire interview NAME [--panel a,b,c] [--questions 8]
         Staff interview one candidate on an issue and recommend hire or pass.
@@ -78,9 +78,6 @@ CANDIDATE_APP = "candidate"  # geumul-candidate: every candidate speaks through 
 CANDIDATE_PERMISSIONS = {"metadata": "read", "contents": "read", "issues": "write"}
 STEWARD_APP = "steward"  # geumul-steward: saves employees/<name>/ to main after each run, the only app past main's ruleset
 STEWARD_PERMISSIONS = {"metadata": "read", "contents": "write"}
-WEB_ROLE_LINE = "- You may search the web and read public pages."
-CODE_ROLE_LINE = "- You may install packages and run any command on the machine your run gets, to build and test what you work on."
-EXTRA_TOOLS = {"web": "WebSearch,WebFetch", "code": "Bash"}  # extra-tools in the employee's workflow
 
 
 def fail(message):
@@ -475,7 +472,7 @@ def ask_claude(prompt, keys):
         fail(f"Claude could not answer: {lines[-1] if lines else error}")
 
 
-def ensure_role(role, web, code):
+def ensure_role(role):
     """roles/<slug>.md for this role; written by Claude from the role's name if it doesn't exist yet."""
     slug = role_slug(role)
     path = ROLES / f"{slug}.md"
@@ -493,8 +490,7 @@ Do not mention tools, models, or permissions.
 Output only a JSON object with the string keys: responsibilities, decisions.""", ("responsibilities", "decisions"))
     ROLES.mkdir(exist_ok=True)
     text = render("role.md", {"title": role, "responsibilities": answer["responsibilities"].strip(),
-                              "decisions": answer["decisions"].strip(),
-                              "extra_permissions": (WEB_ROLE_LINE + "\n" if web else "") + (CODE_ROLE_LINE + "\n" if code else "")})
+                              "decisions": answer["decisions"].strip()})
     path.write_text(text)
     return slug, path, True
 
@@ -546,16 +542,14 @@ def check_byeori():
         run(["git", "-C", str(repo), "pull", "-q", "--rebase", "--autostash"])
 
 
-def generate_candidates(role, count, model, web, code, review, opening=None):
+def generate_candidates(role, count, model, review, opening=None):
     """Roll and write up candidates until `count` are kept: [(candidate path, roll path)].
 
     Without a model, each one's is rolled and not shown, so it can't sway the CEO.
     With review the CEO keeps, rerolls or edits each one; without, every valid one is kept.
     """
     CANDIDATES.mkdir(exist_ok=True)
-    slug, _, created = ensure_role(role, web, code)
-    if not created and (web or code):
-        print(f"roles/{slug}.md already exists: --web and --code don't change its text; edit it if needed.")
+    ensure_role(role)
     kept = []
     while len(kept) < count:
         print(f"\nCandidate {len(kept) + 1} of {count}: rolling a personality and asking Claude to write it up…")
@@ -590,7 +584,7 @@ def generate_candidates(role, count, model, web, code, review, opening=None):
         path.write_text(with_picture(text, picture[0]) if picture else text)
         if picture:
             path.with_suffix(".svg").write_text(picture[1])
-        record = {"name": name, "role": role, "role_slug": role_slug(role), "model": model or roll_model(), "web": web, "code": code,
+        record = {"name": name, "role": role, "role_slug": role_slug(role), "model": model or roll_model(),
                   "status": "candidate", "traits": traits}
         if opening:
             record["opening"] = opening
@@ -618,8 +612,6 @@ def candidate_arguments(parser, count):
     parser.add_argument("--role", required=True, help='the job in a few words, e.g. "tech lead"')
     parser.add_argument("--count", type=int, default=count, help=f"how many candidates, default {count}")
     parser.add_argument("--model", help="the agent's model if hired; default: rolled, and shown once you hire or pass")
-    parser.add_argument("--web", action="store_true", help="if hired: may search the web and read pages")
-    parser.add_argument("--code", action="store_true", help="if hired: may run any command during runs, to build and test")
     parser.add_argument("--no-push", action="store_true", help="commit but don't push")
 
 
@@ -630,7 +622,7 @@ def cmd_candidates(argv):
     check_byeori()
     if args.model:
         check_model(args.model)
-    kept = generate_candidates(args.role, args.count, args.model, args.web, args.code, review=True)
+    kept = generate_candidates(args.role, args.count, args.model, review=True)
     if not kept:
         print("No candidates kept.")
         return
@@ -879,7 +871,7 @@ def cmd_opening(argv):
             fail("interviews read candidates from GitHub, so an opening with a panel can't use --no-push")
     OPENINGS.mkdir(exist_ok=True)
     opening_id = new_opening_id(args.role)
-    kept = generate_candidates(args.role, args.count, args.model, args.web, args.code, args.review,
+    kept = generate_candidates(args.role, args.count, args.model, args.review,
                                opening=opening_id)
     if not kept:
         print("No candidates kept; no opening.")
@@ -1081,11 +1073,10 @@ def cmd_hire(argv):
     run(["gh", "auth", "status"])
 
     show(me)
-    print(f"Role: {meta['role']}. "
-          f"Web: {'yes' if meta.get('web') else 'no'}. Runs code: {'yes' if meta.get('code') else 'no'}.")
+    print(f"Role: {meta['role']}.")
     if input(f"Hire {name}? [y/N] ").strip().lower() != "y":
         fail("nothing hired.")
-    role_file, role_path, _ = ensure_role(meta["role"], meta.get("web", False), meta.get("code", False))
+    role_file, role_path, _ = ensure_role(meta["role"])
 
     code = register_app(name, STAFF_PERMISSIONS, f"{name}, an employee of {ORG}.")
     app = convert(code)
@@ -1108,8 +1099,7 @@ def cmd_hire(argv):
         subprocess.run(["git", "-C", str(BYEORI), "mv", str(drawn), str(folder / "picture.svg")], check=True)
         moved.append(drawn)
     me_path.write_text(me.replace(f"{ORG}-{name}", slug))
-    workflow.write_text(render("employee-workflow.yml", {"name": name, "slug": slug, "KEY": key, "model": meta["model"],
-                                                          "extra_tools": ",".join(tools for key, tools in EXTRA_TOOLS.items() if meta.get(key))}))
+    workflow.write_text(render("employee-workflow.yml", {"name": name, "slug": slug, "KEY": key, "model": meta["model"]}))
     add_to_team(name, slug, meta["role"], role_file)
 
     meta.update({"status": "hired", "app_slug": slug, "app_id": app_id, "role_slug": role_file})

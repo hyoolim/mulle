@@ -31,7 +31,7 @@ jobs:
       app-slug: {{slug}}
       client-id: ${{ vars.AGENT_{{KEY}}_CLIENT_ID }}
       model: {{model}}
-      extra-tools: "{{extra_tools}}"
+      extra-tools: "Bash"
       prompt: ${{ inputs.prompt || '' }}
     secrets:
       app-private-key: ${{ secrets.AGENT_{{KEY}}_PRIVATE_KEY }}
