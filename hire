@@ -11,6 +11,8 @@
         team.md gets a row for them in their role.
     ./hire pass NAME
         Pass on a candidate; it moves to candidates/passed/ for the record.
+    ./hire picture NAME
+        A candidate: draw their picture again. An employee: get their current picture ready to upload to GitHub.
     ./hire pause | ./hire resume
         Hold all new work, yours included, until you resume. Runs already going finish.
 
@@ -43,6 +45,7 @@ import pathlib
 import random
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -51,6 +54,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+import xml.etree.ElementTree as ET
 
 ORG = "geumul"
 HQ_REPO = f"{ORG}/byeori"
@@ -278,6 +282,158 @@ def me_text(persona):
     return render("me.md", values)
 
 
+# --- pictures: what each person chose to stand for them, drawn from their me.md ----------------
+
+SVG = "http://www.w3.org/2000/svg"
+SHAPES = {"rect", "circle", "ellipse", "path", "polygon", "polyline", "line"}
+PICTURES = ROOT / "pictures"  # PNGs to upload; GitHub takes no SVG. Not in git.
+
+
+def picture_idea(text):
+    """The "## Picture" section at the end of a me.md, or ""."""
+    return text.partition("\n## Picture\n")[2].strip()
+
+
+def with_picture(text, idea):
+    return text.partition("\n## Picture\n")[0].rstrip("\n") + f"\n\n## Picture\n\n{idea}\n"
+
+
+def clean_svg(text):
+    """The drawing with nothing but flat shapes in it, or ValueError."""
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as error:
+        raise ValueError(f"not an SVG: {error}")
+    if root.tag != f"{{{SVG}}}svg" or root.get("viewBox") != "0 0 512 512":
+        raise ValueError("not a 512 by 512 SVG")
+    for element in root.iter():
+        tag = element.tag.removeprefix(f"{{{SVG}}}")
+        if tag not in SHAPES | {"svg", "g"}:
+            raise ValueError(f"has a <{tag}>")
+        for key, value in element.attrib.items():
+            if key == "style" or key.startswith("on") or "href" in key or "url(" in value:
+                raise ValueError(f"has a {key}")
+    if not background(text):
+        raise ValueError("has no background")
+    ET.register_namespace("", SVG)
+    return ET.tostring(root, encoding="unicode") + "\n"
+
+
+def background(svg):
+    """The background color, from the full-size rect the drawing starts with."""
+    first = next((e for e in ET.fromstring(svg).iter() if e.tag == f"{{{SVG}}}rect"), None)
+    return first.get("fill") if first is not None and first.get("width") in ("512", "100%") else None
+
+
+def draw_picture(name, text):
+    """(why they chose it, svg), drawn by Claude from who they are; None if it didn't work out."""
+    me = text.partition("\n## Picture\n")[0]
+    others = [(p.parent.name if p.name == "me.md" else p.stem, picture_idea(p.read_text()))
+              for p in [*EMPLOYEES.glob("*/me.md"), *CANDIDATES.glob("*.md")]]
+    taken = "\n".join(f"- {idea}" for other, idea in sorted(others) if idea and other != name) or "- (none yet)"
+    prompt = f"""Below is who someone is, in their own words. Draw the picture they would choose for themselves as a
+profile picture: not a portrait of a face, but one thing that stands for them, found in how they think, talk or
+work. Prefer the specific, slightly surprising choice over the obvious one for their job.
+
+{me}
+
+Their colleagues' pictures. Choose a clearly different subject and colors:
+{taken}
+
+Rules, so that everyone's picture looks related and works at 20 pixels, cropped to a circle:
+- SVG with xmlns="{SVG}" and viewBox="0 0 512 512", starting with a full 512x512 background rect in one flat color.
+- One bold, simple subject, centered, filling 60 to 75% of the frame, all of it inside the circle.
+- Exactly two colors besides the background: a main one and one small accent. Strong contrast with the background.
+  Pick a palette that fits this person; avoid dark navy with cream, which the company's own icon uses.
+- Flat filled shapes or strokes at least 18 wide with round ends. At most 14 shapes. No text, gradients, shadows,
+  opacity, outlines around everything, or fine detail.
+- Only these elements: svg, g, {', '.join(sorted(SHAPES))}. No style, class, script or links.
+Work out the coordinates carefully: parts that should touch must touch, and the subject must be recognizable from
+its silhouette alone, and not be mistaken for something else.
+
+Output only a JSON object with the string keys: idea (what it is and why they chose it, one sentence, in the second
+person), svg."""
+    for _ in range(2):
+        try:
+            answer = ask_claude(prompt, ("idea", "svg"))
+            return " ".join(answer["idea"].split()), clean_svg(answer["svg"])
+        except ValueError as error:
+            print(f"The drawing {error}; trying again.")
+        except SystemExit:  # ask_claude has said why; a person without a picture is still a person
+            break
+    print(f"No picture for {name}. Try later: ./hire picture {name}")
+    return None
+
+
+def make_png(name, svg):
+    """pictures/<name>.png, or None where there is no sips (it comes with macOS)."""
+    if not shutil.which("sips"):
+        return None
+    PICTURES.mkdir(exist_ok=True)
+    source, png = PICTURES / f"{name}.svg", PICTURES / f"{name}.png"
+    source.write_text(svg)
+    done = subprocess.run(["sips", "-s", "format", "png", str(source), "--out", str(png)], capture_output=True)
+    source.unlink()
+    return png if done.returncode == 0 and png.exists() else None
+
+
+def view_picture(name, picture):
+    """Print why, and open the drawing."""
+    if picture:
+        print(f"Picture: {picture[0]}")
+        png = make_png(name, picture[1])
+        if png:
+            subprocess.run(["open", str(png)])
+
+
+def offer_upload(name, slug):
+    """GitHub has no API for an app's logo: open its page and show the file to drag there."""
+    path = EMPLOYEES / name / "picture.svg"
+    if not path.exists():
+        return
+    svg = path.read_text()
+    png = make_png(name, svg)
+    url = f"https://github.com/organizations/{ORG}/settings/apps/{slug}"
+    print(f"\nTheir picture: drag {png or path} onto \"Upload a logo\" under Display information at\n  {url}\n"
+          f"then set the badge background color to {background(svg)}.")
+    if png:
+        subprocess.run(["open", "-R", str(png)])
+    webbrowser.open(url)
+
+
+def cmd_picture(argv):
+    parser = argparse.ArgumentParser(prog="hire picture", description="Redraw a candidate's picture, or upload an employee's.")
+    parser.add_argument("name")
+    parser.add_argument("--no-push", action="store_true", help="commit but don't push")
+    args = parser.parse_args(argv)
+    check_byeori()
+    name = args.name
+    if not valid_name(name):
+        fail(f"no one called {name}")
+    if (EMPLOYEES / name).is_dir():
+        if not (EMPLOYEES / name / "picture.svg").exists():
+            fail(f"{name} has no picture.svg; it's theirs to draw, so ask them")
+        offer_upload(name, f"{ORG}-{name}")
+        return
+    path = CANDIDATES / f"{name}.md"
+    if not path.exists():
+        fail(f"no candidate or employee called {name}")
+    while True:
+        print(f"Drawing {name}…", flush=True)
+        picture = draw_picture(name, path.read_text())
+        if not picture:
+            return
+        view_picture(name, picture)
+        answer = input("[k]eep, [r]edraw, [q]uit? ").strip().lower()[:1]
+        if answer == "k":
+            break
+        if answer != "r":
+            return
+    path.write_text(with_picture(path.read_text(), picture[0]))
+    path.with_suffix(".svg").write_text(picture[1])
+    git_commit(BYEORI, [path, path.with_suffix(".svg")], f"chore: a picture for {name}", not args.no_push)
+
+
 # --- roles: job descriptions in byeori/roles/, owned by the CEO --------------------------------
 
 def role_slug(role):
@@ -390,14 +546,20 @@ def generate_candidates(role, count, model, web, review, opening=None):
             print(f"Name {name!r} is invalid or taken; rerolling.")
             continue
         text = me_text(persona)
+        print(f"Drawing {name}…", flush=True)
+        picture = draw_picture(name, text)
         if review:
             show(text)
+            view_picture(name, picture)
             print("Roll: " + "; ".join(f"{axis}: {value}" for axis, value in traits.items()))
             while True:
-                answer = input("[k]eep, [r]eroll, [e]dit, [q]uit? ").strip().lower()[:1]
+                answer = input("[k]eep, [r]eroll, [p]icture again, [e]dit, [q]uit? ").strip().lower()[:1]
                 if answer == "e":
                     text = edit_text(text)
                     show(text)
+                elif answer == "p":
+                    picture = draw_picture(name, text) or picture
+                    view_picture(name, picture)
                 elif answer in ("k", "r", "q"):
                     break
             if answer == "q":
@@ -405,7 +567,9 @@ def generate_candidates(role, count, model, web, review, opening=None):
             if answer == "r":
                 continue
         path = CANDIDATES / f"{name}.md"
-        path.write_text(text)
+        path.write_text(with_picture(text, picture[0]) if picture else text)
+        if picture:
+            path.with_suffix(".svg").write_text(picture[1])
         record = {"name": name, "role": role, "role_slug": role_slug(role), "model": model, "web": web,
                   "status": "candidate", "traits": traits}
         if opening:
@@ -420,7 +584,8 @@ def generate_candidates(role, count, model, web, review, opening=None):
 def commit_candidates(kept, role, push):
     names = ", ".join(path.stem for path, _ in kept)
     git_commit(ROOT, [record for _, record in kept], f"chore: roll candidates for {role}: {names}", push)
-    git_commit(BYEORI, [path for path, _ in kept] + [ROLES / f"{role_slug(role)}.md"],
+    pictures = [path.with_suffix(".svg") for path, _ in kept if path.with_suffix(".svg").exists()]
+    git_commit(BYEORI, [path for path, _ in kept] + pictures + [ROLES / f"{role_slug(role)}.md"],
                f"chore: candidates for {role}: {names}", push)
 
 
@@ -790,11 +955,15 @@ def pass_candidate(name, push, settle=True):
     PASSED.mkdir(exist_ok=True)
     target = PASSED / source.name
     subprocess.run(["git", "-C", str(BYEORI), "mv", str(source), str(target)], check=True)
+    moved = [source, target]
+    if source.with_suffix(".svg").exists():
+        moved += [source.with_suffix(".svg"), target.with_suffix(".svg")]
+        subprocess.run(["git", "-C", str(BYEORI), "mv", str(moved[2]), str(moved[3])], check=True)
     record["status"] = "passed"
     close_interview(name, record, "passed")
     save_roll(record_path, record)
     git_commit(ROOT, [record_path], f"chore: pass on {name}", push)
-    git_commit(BYEORI, [source, target], f"chore: pass on candidate {name}", push)
+    git_commit(BYEORI, moved, f"chore: pass on candidate {name}", push)
     if settle and record.get("opening"):
         settle_opening(record["opening"], None, push)
 
@@ -810,7 +979,8 @@ def cmd_pass(argv):
 
 def add_to_team(name, slug, role, role_file):
     """A row in team.md: who holds which role, and since when."""
-    row = f"| {name} | [{role}](roles/{role_file}.md) | @{slug} | {time.strftime('%Y-%m-%d')} |"
+    picture = f'<img src="employees/{name}/picture.svg" alt="" width="40">' if (EMPLOYEES / name / "picture.svg").exists() else ""
+    row = f"| {name} | [{role}](roles/{role_file}.md) | @{slug} | {time.strftime('%Y-%m-%d')} | {picture} |"
     text = TEAM.read_text()
     TEAM.write_text(text.rstrip("\n") + "\n" + row + "\n")
 
@@ -861,6 +1031,11 @@ def cmd_hire(argv):
     folder.mkdir(parents=True)
     me_path = folder / "me.md"
     subprocess.run(["git", "-C", str(BYEORI), "mv", str(source), str(me_path)], check=True)
+    drawn = source.with_suffix(".svg")
+    moved = [source]
+    if drawn.exists():
+        subprocess.run(["git", "-C", str(BYEORI), "mv", str(drawn), str(folder / "picture.svg")], check=True)
+        moved.append(drawn)
     me_path.write_text(me.replace(f"{ORG}-{name}", slug))
     workflow.write_text(render("employee-workflow.yml", {"name": name, "slug": slug, "KEY": key, "model": meta["model"],
                                                           "extra_tools": WEB_TOOLS if meta.get("web") else ""}))
@@ -875,10 +1050,11 @@ def cmd_hire(argv):
     webbrowser.open(install_url)
 
     git_commit(ROOT, [record_path], f"chore: hired {name}", not args.no_push)
-    git_commit(BYEORI, [source, folder, workflow, TEAM, role_path], f"feat: hire {name} as {meta['role']}",
+    git_commit(BYEORI, [*moved, folder, workflow, TEAM, role_path], f"feat: hire {name} as {meta['role']}",
                not args.no_push)
     if meta.get("opening"):
         settle_opening(meta["opening"], name, not args.no_push)
+    offer_upload(name, slug)
     print(
         f"\nSay hello once it's installed:\n"
         f"  gh workflow run employee-{name}.yml --repo {HQ_REPO} -f prompt=\"Introduce yourself on issue N.\"\n"
@@ -982,7 +1158,7 @@ def set_paused(argv, paused):
 
 
 def main():
-    commands = {"pause": lambda argv: set_paused(argv, True), "resume": lambda argv: set_paused(argv, False),
+    commands = {"picture": cmd_picture, "pause": lambda argv: set_paused(argv, True), "resume": lambda argv: set_paused(argv, False),
                 "candidates": cmd_candidates, "opening": cmd_opening, "compare": cmd_compare,
                 "close": cmd_close, "interview": cmd_interview, "pass": cmd_pass,
                 "setup-interviews": cmd_setup_interviews, "setup-steward": cmd_setup_steward}

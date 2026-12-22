@@ -83,6 +83,14 @@ For each candidate:
    yours.
 3. **You decide:** **keep**, **reroll** (new personality, same role), **edit** (opens `$EDITOR`), or **quit**.
 
+**Their picture.** Each candidate comes with a drawing of one thing that stands for them, made by Claude from
+their own description, and a sentence on why (the "Picture" section of their file). It avoids what others
+already have. **[p]icture again** redraws it without changing the person; later, use `./hire picture <name>`.
+It is saved next to them as `<name>.svg`, becomes `employees/<name>/picture.svg` when they're hired, and shows in
+`team.md`. After that it's theirs to change. GitHub shows the org's icon for an app without a logo, and has no
+API for uploading one, so `./hire <name>` ends by opening the app's page and the PNG for you to drag in.
+`./hire picture <employee>` does that again after they redraw it.
+
 Kept candidates are saved to byeori's `candidates/<name>.md` (committed and pushed): who they are, part
 of the company's record and visible to employees. How each was made (role, model, `--web`, the
 roll) goes to mulle's `rolls/<name>.json`, committed in mulle; edit it there if you change the model or

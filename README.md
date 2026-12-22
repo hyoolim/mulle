@@ -8,6 +8,7 @@ hire                    ./hire opening --role "..." (candidates, interviews, ran
 templates/              me.md, role.md and employee-workflow templates; traits.json (the personality dice)
 rolls/<name>.json       how each candidate was made: role, model, web, traits, status
 openings/<id>.json      each opening: role, candidates, panel, issues, ranking, outcome
+pictures/               PNGs of employees' pictures for uploading (not in git)
 docs/setup.md           one-time setup: org, HQ repo, subscription token, Actions policy
 docs/hiring.md          hiring, changing and firing agents
 docs/smoke-test.md      stage-0 checklist (passed 2026-12-21)

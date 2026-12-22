@@ -1,3 +1,5 @@
 # GitHub App private keys never go in the repo.
 *.pem
 .DS_Store
+# PNGs made from employees' pictures, for uploading.
+pictures/
