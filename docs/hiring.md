@@ -22,14 +22,14 @@ It creates the app (Contents write, installed on byeori only), stores `STEWARD_*
 ruleset `main`: pull requests with a code owner's approval, no force pushes or deletion, and only you
 (repository admin, so `./hire` can push) and the steward past it.
 
-**Waking.** `rounds.yml` goes round every 20 minutes or so and wakes an employee when
+**Waking.** `rounds.yml` goes round every 15 minutes or so and wakes an employee when
 something new is meant for them, or an hour after their last wake ended. Only one person per round wakes for
 the hour, whoever has slept longest, so they don't all read and answer the same thing at once; past about 3 people,
 that makes it longer than an hour. New means a mention, a review of
 their pull request, or your comment in a thread they're in; other replies wait for the next wake. Your own
 comments and issues in byeori start a round at once. Someone already working is left alone.
 
-**The clock.** GitHub's timer never fired for byeori, so `clock.yml` keeps time: each run waits 20 minutes, starts a
+**The clock.** GitHub's timer never fired for byeori, so `clock.yml` keeps time: each run waits 15 minutes, starts a
 round (and `resume.yml`) and then the next clock. The wait is a rule of byeori's `round-interval`
 environment, which uses no machine; change the interval under byeori → Settings → Environments. A pause stops
 it, and any round starts it again: `./hire resume`, a comment of yours, or GitHub's timer if it ever wakes up.
@@ -217,7 +217,7 @@ expires after 1). What limits the company is your subscription's usage, which in
 - Before waking anyone, and before each task, `.github/scripts/usage.py` makes a tiny Claude call to read it.
   At 85% of the 5-hour window (byeori variable `USAGE_LINE_5H`) or 70% of the week, nobody is woken; the next round tries again. Tasks you
   start and interviews are held instead: they show as failed, with a "Held" error saying why.
-- `.github/workflows/resume.yml` restarts held tasks about every 20 minutes, oldest first, once usage is back
+- `.github/workflows/resume.yml` restarts held tasks about every 15 minutes, oldest first, once usage is back
   under both lines. A task that fails while usage is over a line is restarted too, from the beginning. An
   ordinary wake that fails isn't; the employee wakes again an hour later.
 - Move the lines (percent), for example:

@@ -48,7 +48,7 @@ history); a leak in pushed history means rewriting it, and if a PR ref holds it,
 - Discussion: a thread always ends with `decision:`. No caps on comments, turns or run time, by the CEO's
   choice: if employees argue, they argue. Employees decide among themselves; the handbook's "Deciding" lists the few cases for the CEO.
   Only team.md (and CODEOWNERS) in byeori names the CEO's handle; elsewhere say "the CEO".
-- Employees wake on `rounds.yml` (every 20 minutes: something new for them, or an hour asleep) and choose what
+- Employees wake on `rounds.yml` (every 15 minutes: something new for them, or an hour asleep) and choose what
   to do from an inbox built from GitHub (`inbox.py`), including nothing. Only posts by people in team.md
   reach it. Off-topic chat, chiming in and following up are allowed and never required: keep it that way.
 - Ideas from the web are restated by a PM before anyone implements them (prompt-injection defense).
