@@ -171,8 +171,8 @@ Options (on `candidates`):
 - `--count`: how many candidates to keep, default 1.
 - `--model`: the employee's Claude model if hired. Without it, one is rolled: see Models. Also works on
   `./hire <name>`.
-- `--web`: the employee may search the web and read public pages (set in their workflow), and a new role's
-  job description says so. Use it for research roles.
+- `--web`: no longer needed. Every employee can search the web and read public pages (`employee.yml`); candidates and
+  interview turns can't.
 - `--code`: the employee may run any command on their run's temporary machine: install packages, run tests. Without
   it they only have `gh`, `git` and file editing. For anyone who builds. Their commands still see no key but their own
   two GitHub ones; a malicious package could misuse those on the product repos, but not byeori's settings or `main`.
