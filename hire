@@ -206,9 +206,34 @@ def roll_traits():
     return {axis: dice.choice(options) for axis, options in traits.items() if not axis.startswith("_")}
 
 
-def roll_model():
-    """Which Claude model they are for good: theirs, like the traits, whatever their role."""
-    model = random.SystemRandom().choice(json.loads((TEMPLATES / "traits.json").read_text())["_models"])
+# From least to most capable, for the floors in templates/traits.json.
+MODEL_FAMILIES = ("haiku", "sonnet", "opus", "fable")
+
+
+def model_rank(model):
+    for rank, family in enumerate(MODEL_FAMILIES):
+        if f"-{family}-" in model:
+            return rank
+    fail(f"don't know how capable {model} is; add its family to MODEL_FAMILIES")
+
+
+def model_floor(role):
+    floors = json.loads((TEMPLATES / "traits.json").read_text())["_model_floors"]
+    return floors.get(role_slug(role), floors["default"])
+
+
+def check_floor(model, role):
+    floor = model_floor(role)
+    if model_rank(model) < model_rank(floor):
+        fail(f"{model} is below the floor for a {role} ({floor}). Pick another with --model, or change _model_floors "
+             "in templates/traits.json.")
+
+
+def roll_model(role):
+    """Which Claude model they are, rolled like the traits, from the ones their role's floor allows."""
+    floor = model_rank(model_floor(role))
+    models = json.loads((TEMPLATES / "traits.json").read_text())["_models"]
+    model = random.SystemRandom().choice([m for m in models if model_rank(m) >= floor])
     check_model(model)
     return model
 
@@ -584,7 +609,7 @@ def generate_candidates(role, count, model, review, opening=None):
         path.write_text(with_picture(text, picture[0]) if picture else text)
         if picture:
             path.with_suffix(".svg").write_text(picture[1])
-        record = {"name": name, "role": role, "role_slug": role_slug(role), "model": model or roll_model(),
+        record = {"name": name, "role": role, "role_slug": role_slug(role), "model": model or roll_model(role),
                   "status": "candidate", "traits": traits}
         if opening:
             record["opening"] = opening
@@ -622,6 +647,7 @@ def cmd_candidates(argv):
     check_byeori()
     if args.model:
         check_model(args.model)
+        check_floor(args.model, args.role)
     kept = generate_candidates(args.role, args.count, args.model, review=True)
     if not kept:
         print("No candidates kept.")
@@ -863,6 +889,7 @@ def cmd_opening(argv):
     check_byeori()
     if args.model:
         check_model(args.model)
+        check_floor(args.model, args.role)
     run(["gh", "auth", "status"])
     panel = resolve_panel(args.panel)
     if panel:
@@ -1063,6 +1090,7 @@ def cmd_hire(argv):
     if args.model:
         check_model(args.model)
         meta["model"] = args.model
+    check_floor(meta["model"], meta["role"])
     me = source.read_text()
     key = name.upper().replace("-", "_")
     folder = EMPLOYEES / name

@@ -110,12 +110,14 @@ Pass on one with `./hire pass <name>`: it moves to `candidates/passed/`.
 
 ## Models
 
-Each candidate's Claude model is rolled too: Opus, Sonnet or Haiku with equal odds (`_models` in
-`templates/traits.json`; repeat one to make it likelier). It belongs to the person, not the role, and stays
-with them through a change of role. `./hire` doesn't show it until you've hired or passed, so that it can't sway
+Each candidate's Claude model is rolled too, with equal odds (`_models` in `templates/traits.json`; repeat one to
+make it likelier), from the ones at or above their role's floor (`_model_floors`): Sonnet for every role, except
+developer, which may be Haiku. The first product manager was Haiku and waited to be asked: roles that have to find
+their own work need more. The model belongs to the person and stays with them through a change of role, unless it's
+below the new role's floor. `./hire` doesn't show it until you've hired or passed, so that it can't sway
 you. It's saved in `rolls/<name>.json`, and a hire's goes in the `model:` line of byeori's `employee-<name>.yml`, which
 is what each run uses. Both are readable if you want to peek, and an interview's inputs name it on GitHub.
-`--model` picks one instead. Don't mention models in byeori's `roles/`.
+`--model` picks one instead, though not below the floor. Don't mention models in byeori's `roles/`.
 
 ## Interview (optional)
 
