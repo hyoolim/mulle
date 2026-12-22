@@ -6,7 +6,7 @@ The CEO's private workshop for geumul: hiring tools, personality dice and experi
 ```
 hire                    ./hire opening --role "..." (candidates, interviews, ranking), then ./hire <name>; ./hire pause / resume
 templates/              me.md, role.md and employee-workflow templates; traits.json (the personality dice)
-rolls/<name>.json       how each candidate was made: role, model, admin, traits, status
+rolls/<name>.json       how each candidate was made: role, model, web, traits, status
 openings/<id>.json      each opening: role, candidates, panel, issues, ranking, outcome
 docs/setup.md           one-time setup: org, HQ repo, subscription token, Actions policy
 docs/hiring.md          hiring, changing and firing agents

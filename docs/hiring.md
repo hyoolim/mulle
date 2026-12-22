@@ -39,7 +39,7 @@ second mention waits for the first run instead of running beside it.
 ## Openings: the usual way
 
 ```bash
-./hire opening --role "tech lead" --count 3 [--panel kofi,ines] [--review] [--model M] [--admin] [--merge]
+./hire opening --role "tech lead" --count 3 [--panel kofi,ines] [--review] [--model M] [--web]
 ```
 
 1. **Candidates** are written as below, but kept without asking (`--review` to keep / reroll / edit each).
@@ -84,9 +84,9 @@ For each candidate:
 3. **You decide:** **keep**, **reroll** (new personality, same role), **edit** (opens `$EDITOR`), or **quit**.
 
 Kept candidates are saved to byeori's `candidates/<name>.md` (committed and pushed): who they are, part
-of the company's record and visible to employees. How each was made (role, model, `--admin`, the
+of the company's record and visible to employees. How each was made (role, model, `--web`, the
 roll) goes to mulle's `rolls/<name>.json`, committed in mulle; edit it there if you change the model or
-admin before hiring.
+web access before hiring.
 
 Pass on one with `./hire pass <name>`: it moves to `candidates/passed/`.
 
@@ -143,17 +143,25 @@ Options (on `candidates`):
 - `--count`: how many candidates to keep, default 1.
 - `--model`: the employee's Claude model if hired; default `claude-sonnet-5-5`. Change it later in
   `employee-<name>.yml`.
-- `--admin`: adds **Administration: write** (create repos, set rulesets and branch protection) and says so
-  in a new role's job description. Without it the app gets Contents, Issues and Pull requests write, and
-  Metadata read.
-- `--merge`: a new role's job description lets it merge other people's pull requests in product repos,
-  never its own. Without it the description says it may not merge. This is a written rule, not an app
-  permission. Like the `--admin` text, it only applies when `roles/<role>.md` is first written.
 - `--web`: the employee may search the web and read public pages (set in their workflow), and a new role's
   job description says so. Use it for research roles.
 - `--no-push` (on every command): commit but don't push.
 
-No app gets **Workflows** permission, so no employee can change `.github/workflows/` (their own leash).
+No app gets **Workflows** permission, so no employee can change `.github/workflows/` (their own leash). It also
+means they can't add CI to product repos.
+
+**What they own.** Every employee's app has Administration, Contents, Issues and Pull requests write, and
+Metadata read. Each run makes two keys from it, both acting as that employee, both lasting an hour:
+
+- the everyday key: every repo, no administration;
+- the admin key: every repo except byeori, used as `as-admin gh …`. It creates repos and changes settings and
+  protection. It covers the repos that exist when the run starts, and there is no admin key while byeori is
+  the org's only repo.
+
+byeori stays yours: never let `employee.yml` give out a key with administration that isn't limited to other
+repos. Reviewing before merging, and asking you before deleting or hiding a repo, are handbook rules, not
+things GitHub enforces. Teams are files in byeori's `teams/`, because GitHub teams can't have apps as members;
+`CODEOWNERS` leaves that folder to the employees.
 
 If the browser step fails or times out, nothing is stored and the candidate stays a candidate; run
 `./hire <name>` again. If an app was created but the script stopped before storing its credentials, delete
