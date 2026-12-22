@@ -28,7 +28,7 @@ second mention waits for the first run instead of running beside it.
 ## Openings: the usual way
 
 ```bash
-./hire opening --role "tech lead" --count 3 [--panel kofi,ines] [--review] [--model M] [--admin]
+./hire opening --role "tech lead" --count 3 [--panel kofi,ines] [--review] [--model M] [--admin] [--merge]
 ```
 
 1. **Candidates** are written as below, but kept without asking (`--review` to keep / reroll / edit each).
@@ -97,7 +97,7 @@ on any candidate, interviewed or not.
 - **What happens:** `./hire` opens an issue "Interview: <name>" as you, then starts
   `.github/workflows/interview.yml` on it, which checks the issue and runs fixed rounds, one run each: every panelist asks (at most 2 questions), the candidate answers, every panelist
   follows up, the candidate answers, the other panelists give hire-or-pass views, and the lead posts
-  `decision: recommend hire|pass` mentioning you. Fixed rounds mean no employee wakes another, so
+  `decision: recommend hire|pass`. Fixed rounds mean no employee wakes another, so
   nothing loops. A panel of 2 is 8 runs.
 - **The candidate** runs on the model in its roll, from its draft in `candidates/` and the job in
   `roles/`, with only `gh issue view` and `gh issue comment`, and is told it isn't an employee yet: no
@@ -133,8 +133,11 @@ Options (on `candidates`):
 - `--model`: the employee's Claude model if hired; default `claude-sonnet-5-5`. Change it later in
   `employee-<name>.yml`.
 - `--admin`: adds **Administration: write** (create repos, set rulesets and branch protection) and says so
-  in a new role's job description. For architects. Without it the app gets Contents, Issues and Pull requests write, and
+  in a new role's job description. Without it the app gets Contents, Issues and Pull requests write, and
   Metadata read.
+- `--merge`: a new role's job description lets it merge other people's pull requests in product repos,
+  never its own. Without it the description says it may not merge. This is a written rule, not an app
+  permission. Like the `--admin` text, it only applies when `roles/<role>.md` is first written.
 - `--no-push` (on every command): commit but don't push.
 
 No app gets **Workflows** permission, so no employee can change `.github/workflows/` (their own leash).
