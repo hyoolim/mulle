@@ -23,7 +23,9 @@ ruleset `main`: pull requests with a code owner's approval, no force pushes or d
 (repository admin, so `./hire` can push) and the steward past it.
 
 **Waking.** `rounds.yml` goes round every 5 minutes or so and wakes an employee when
-something new is meant for them, or an hour after their last wake ended. New means a mention, a review of
+something new is meant for them, or an hour after their last wake ended. Only one person per round wakes for
+the hour, whoever has slept longest, so they don't all read and answer the same thing at once; past about 11 people,
+that makes it longer than an hour. New means a mention, a review of
 their pull request, or your comment in a thread they're in; other replies wait for the next wake. Your own
 comments and issues in byeori start a round at once. Someone already working is left alone.
 
