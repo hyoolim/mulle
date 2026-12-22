@@ -5,7 +5,7 @@
   "model": "claude-sonnet-5-6",
   "web": false,
   "code": true,
-  "status": "candidate",
+  "status": "passed",
   "traits": {
     "temperament": "warm but relentless",
     "decision_style": "prototypes first, argues second",
@@ -26,6 +26,9 @@
       "ines"
     ],
     "issue": 7,
-    "run": 51073969074
-  }
+    "run": 51073969074,
+    "recommendation": "hire",
+    "ranking": "decision: rank: yusra, nilufar, kenji"
+  },
+  "path": "interview"
 }
