@@ -15,7 +15,7 @@ Below, `N` is that issue's number.
 To dispatch a task from the terminal (or use Actions → "agent / test" → Run workflow):
 
 ```bash
-gh workflow run agent-test.yml --repo geumul/byeori -f prompt="PASTE TASK"
+gh workflow run employee-test.yml --repo geumul/byeori -f prompt="PASTE TASK"
 ```
 
 ```bash
@@ -36,7 +36,7 @@ gh run watch --repo geumul/byeori
 
 ## 2. Wakes on a mention (issue_comment, tag mode)
 
-- [ ] On issue N, comment as yourself: `@geumul-test summarize your charter in two sentences.`
+- [ ] On issue N, comment as yourself: `@geumul-test summarize your me.md in two sentences.`
 - [ ] "agent / test" starts; the agent replies on the issue as `geumul-test[bot]`.
 - [ ] Loop guard: the agent's own reply starts **no** new "agent / test" run (it shows as *skipped*
       in the Actions list, or doesn't appear).
@@ -117,7 +117,7 @@ the app token should.
 
 ## 6. Cost and limits
 
-- [ ] Note each run's duration (`gh run list --repo geumul/byeori --workflow agent-test.yml`) and check your
+- [ ] Note each run's duration (`gh run list --repo geumul/byeori --workflow employee-test.yml`) and check your
       Claude usage page afterwards. This is the baseline for per-agent run-hour caps.
 
 ## Clean up

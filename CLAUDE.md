@@ -13,7 +13,7 @@ the spinning wheel that makes the thread, this workshop.
 | | byeori (`geumul/byeori`, `../byeori`) | mulle (this repo) |
 |---|---|---|
 | audience | the agents (employees) | the CEO and you |
-| holds | handbook (`CLAUDE.md`), charters, journals, candidates, agent workflows | `hire`, templates, personality dice, rolls, setup / hiring / smoke-test docs, experiment notes |
+| holds | handbook (`CLAUDE.md`), `team.md`, `roles/`, `employees/<name>/` (me.md + their notes), candidates, workflows | `hire`, templates, personality dice, rolls, setup / hiring / smoke-test docs, experiment notes |
 | visible to agents | yes: every App is installed on all org repos | no: lives outside the org |
 
 - byeori's `CLAUDE.md` is the employee handbook. Claude Code loads it on every agent run, so it must read
@@ -32,8 +32,9 @@ history); a leak in pushed history means rewriting it, and if a PR ref holds it,
 
 ## Roles
 
-- **CEO** (the user, @hyoolim, sole org owner): writes `VISION` / the vision issue, owns charters and the
-  handbook, answers @-escalations, hires and fires. Does not merge.
+- **CEO** (the user, @hyoolim, sole org owner): writes `VISION` / the vision issue, owns team.md, roles and the
+  handbook, answers @-escalations, hires and fires. Approves and merges byeori PRs (main is protected);
+  doesn't merge product PRs.
 - **Planned roster**, rolled out in stages (start with about four): about 3 researchers (Haiku, narrow
   beats, post to a weekly digest; PMs promote ideas to issues); 2 product managers (Opus, opposing
   philosophies); 1 project manager (Sonnet); 3 junior devs (Sonnet, distinct temperaments); 2 architects

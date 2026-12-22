@@ -1,8 +1,29 @@
 # Hiring and firing
 
-Every agent is a GitHub App (its identity), a folder under byeori's `agents/` (its charter and journal),
-and a small workflow in byeori, `.github/workflows/agent-<name>.yml`, that calls the shared runner
-`agent.yml`. Paths below are in byeori unless they say mulle.
+Every employee is a GitHub App (their identity), a folder `employees/<name>/` in byeori (their `me.md`
+and whatever else they keep), a row in `team.md` (their role, described in `roles/<role>.md`), and a small
+workflow, `.github/workflows/employee-<name>.yml`, that calls the shared runner `employee.yml`. Paths
+below are in byeori unless they say mulle.
+
+**Who they are vs. their job.** `me.md` is the person: expertise, values, voice, how they work with
+others. It never names a role, and it's theirs: they may revise it, and only they (through the steward)
+can write their folder. The role is yours: `team.md` says who holds which, `roles/<role>.md` describes
+each job, and a promotion or reassignment is an edit there.
+
+**The steward.** Employees can't push to byeori's main. After each run, `geumul-steward` copies only
+`employees/<name>/` from that run into main, authored as the employee (`git log employees/<name>` is their
+history). Everything else goes through pull requests that need your approval (CODEOWNERS). Set it up once:
+
+```bash
+./hire setup-steward
+```
+
+It creates the app (Contents write, installed on byeori only), stores `STEWARD_*` on byeori, and adds the
+ruleset `main`: pull requests with a code owner's approval, no force pushes or deletion, and only you
+(repository admin, so `./hire` can push) and the steward past it.
+
+**One thing at a time.** Each employee's runs share a queue (`queue: max`, first in first out), so a
+second mention waits for the first run instead of running beside it.
 
 ## Openings: the usual way
 
@@ -42,14 +63,17 @@ For each candidate:
 1. **A personality is rolled.** One entry is picked at random from each list in `templates/traits.json`
    (temperament, decision style, risk appetite, writing style, core value, blind spot, quirk, conflict
    style, background). Edit those lists to change what kinds of people you get.
-2. **Claude writes it up as a charter.** The local `claude` CLI (your subscription, Opus) turns the role
-   and the roll into the Role, Values, Voice and Working-with-others sections and picks a name. It is told
-   who is already on staff or in the candidate pool, and to make this one clearly different. Permissions and memory are fixed text from `templates/charter.md`, never
-   generated.
+2. **Claude writes up the person.** The local `claude` CLI (your subscription, Opus) turns the roll into
+   a draft `me.md` (Expertise, Values, Voice, Working with others) and picks a name. The role only steers
+   the expertise; the draft never names it. It is told who is already on staff or in the candidate pool,
+   and to make this one clearly different.
+   If `roles/<role>.md` doesn't exist yet, Claude writes that job description first (responsibilities,
+   decisions that are the role's); permissions are fixed text from `templates/role.md`. Edit it freely: it's
+   yours.
 3. **You decide:** **keep**, **reroll** (new personality, same role), **edit** (opens `$EDITOR`), or **quit**.
 
-Kept candidates are saved to byeori's `candidates/<name>.md` (committed and pushed): plain charters,
-part of the company's record and visible to agents. How each was made (role, model, `--admin`, the
+Kept candidates are saved to byeori's `candidates/<name>.md` (committed and pushed): who they are, part
+of the company's record and visible to employees. How each was made (role, model, `--admin`, the
 roll) goes to mulle's `rolls/<name>.json`, committed in mulle; edit it there if you change the model or
 admin before hiring.
 
@@ -68,16 +92,16 @@ on any candidate, interviewed or not.
 - **Setup, once:** creates the `geumul-candidate` app (Metadata and Contents read, Issues write), the voice
   every candidate speaks through, and stores `AGENT_CANDIDATE_*` on byeori. Install it on **byeori only**.
   It is woken by nothing but the interview workflow.
-- **The panel:** 1 to 3 staff, the first leads; without `--panel`, all staff if there are 3 or fewer (the
-  test agent only when named).
+- **The panel:** 1 to 3 employees, the first leads; without `--panel`, everyone if there are 3 or fewer
+  (the test employee only when named).
 - **What happens:** `./hire` opens an issue "Interview: <name>" as you, then starts
   `.github/workflows/interview.yml` on it, which checks the issue and runs fixed rounds, one run each: every panelist asks (at most 2 questions), the candidate answers, every panelist
   follows up, the candidate answers, the other panelists give hire-or-pass views, and the lead posts
-  `decision: recommend hire|pass` mentioning you. Fixed rounds mean no agent wakes another, so nothing
-  loops. A panel of 2 is 8 runs.
-- **The candidate** runs on the model in its roll, from its charter in `candidates/`, with only
-  `gh issue view` and `gh issue comment`, and is told it isn't staff: no journal, no changes.
-- **Panelists** keep no journal while asking; they add one entry at the end.
+  `decision: recommend hire|pass` mentioning you. Fixed rounds mean no employee wakes another, so
+  nothing loops. A panel of 2 is 8 runs.
+- **The candidate** runs on the model in its roll, from its draft in `candidates/` and the job in
+  `roles/`, with only `gh issue view` and `gh issue comment`, and is told it isn't an employee yet: no
+  changes. Nothing of its run is saved.
 - **You decide** with `./hire <name>` or `./hire pass <name>` as usual. Either one closes the interview
   issue with your decision and records the panel's recommendation in the roll (`path: interview`,
   `interview.recommendation`), so you can later compare recommendations, your calls, and how hires
@@ -89,7 +113,7 @@ on any candidate, interviewed or not.
 ./hire marisol
 ```
 
-1. The charter is shown; confirm with `y`.
+1. Their draft `me.md` is shown; confirm with `y`.
 2. Your browser opens GitHub's "Create GitHub App" page, pre-filled: name `geumul-<name>`, no webhook,
    installable only on geumul, permissions below. Click **Create GitHub App**.
 3. The script stores `AGENT_<NAME>_CLIENT_ID`, `AGENT_<NAME>_APP_ID` (variables) and
@@ -97,35 +121,39 @@ on any candidate, interviewed or not.
    secret; it is never written to disk.
 4. If the candidate was interviewed, the interview issue is closed with your decision and the panel's
    recommendation goes in the roll.
-5. `candidates/<name>.md` becomes `agents/<name>/charter.md` (a git rename, so its history carries over),
-   and `agents/<name>/journal.md` and `.github/workflows/agent-<name>.yml` are written. All of it is
-   committed and pushed.
+5. `candidates/<name>.md` becomes `employees/<name>/me.md` (a git rename, so its history carries over),
+   `.github/workflows/employee-<name>.yml` is written, and `team.md` gets a row for them in their role.
+   All of it is committed and pushed.
 6. Your browser opens the install page. Choose **All repositories** → **Install**.
-7. Say hello: `gh workflow run agent-<name>.yml --repo geumul/byeori -f prompt="Introduce yourself on issue N."`
+7. Say hello: `gh workflow run employee-<name>.yml --repo geumul/byeori -f prompt="Introduce yourself on issue N."`
    or mention `@geumul-<name>` in an issue comment.
 
 Options (on `candidates`):
 - `--count`: how many candidates to keep, default 1.
-- `--model`: the agent's Claude model if hired; default `claude-sonnet-5-5`. Change it later in
-  `agent-<name>.yml`.
+- `--model`: the employee's Claude model if hired; default `claude-sonnet-5-5`. Change it later in
+  `employee-<name>.yml`.
 - `--admin`: adds **Administration: write** (create repos, set rulesets and branch protection) and says so
-  in the charter. For architects. Without it the app gets Contents, Issues and Pull requests write, and
+  in a new role's job description. For architects. Without it the app gets Contents, Issues and Pull requests write, and
   Metadata read.
 - `--no-push` (on every command): commit but don't push.
 
-No app gets **Workflows** permission, so no agent can change `.github/workflows/` (its own leash).
+No app gets **Workflows** permission, so no employee can change `.github/workflows/` (their own leash).
 
 If the browser step fails or times out, nothing is stored and the candidate stays a candidate; run
 `./hire <name>` again. If an app was created but the script stopped before storing its credentials, delete
 that app (see Fire) and run it again.
 
-## Change an agent
+## Change an employee
 
-- Charter, values, voice: edit `agents/<name>/charter.md`.
-- Model, turn cap: edit `.github/workflows/agent-<name>.yml`'s `with:` (`model`; add `max-turns`, default 30).
+- Who they are: theirs. Read `employees/<name>/` and its history; to steer them, talk to them in an issue.
+  (You can still edit their folder directly as admin, but that rewrites someone's identity behind their
+  back.)
+- Their role (promotion, reassignment): edit `team.md`, and `roles/<role>.md` for the job itself.
+- Model, turn cap: edit `.github/workflows/employee-<name>.yml`'s `with:` (`model`; add `max-turns`, default 30).
 - Permissions: the app's page (org → Settings → GitHub Apps → the app → Permissions & events), then accept
-  the change on the installation. Update the charter to match.
-- Something for every agent (loop guard, run caps, allowed tools): edit `.github/workflows/agent.yml`.
+  the change on the installation. Update the role's job description to match.
+- Something for every employee (loop guard, run caps, allowed tools, saving): edit
+  `.github/workflows/employee.yml`.
 
 ## Fire
 
@@ -146,5 +174,6 @@ GitHub has no API for deleting an app, so the first step is a click:
    gh secret delete AGENT_<NAME>_PRIVATE_KEY --repo geumul/byeori
    ```
 
-3. Delete `.github/workflows/agent-<name>.yml`, and move `agents/<name>/` to `agents/former/<name>/` so its
-   journal stays in the company's history. Commit and push.
+3. Delete `.github/workflows/employee-<name>.yml`, move `employees/<name>/` to
+   `employees/former/<name>/` so their folder stays in the company's history, and remove their row from
+   `team.md`. Commit and push.

@@ -42,7 +42,7 @@ secrets from steps 3 to 5 first.
    settings → GitHub Apps → New GitHub App).
 2. **GitHub App name**: `geumul-test` (34 characters max; the slug becomes the bot login
    `geumul-test[bot]` and the mention `@geumul-test`). If you pick another name, replace `geumul-test` in
-   `.github/workflows/agent-test.yml`.
+   `.github/workflows/agent-test.yml` (now `employee-test.yml`).
 3. **Homepage URL**: `https://github.com/geumul`.
 4. **Webhook**: untick **Active**. Actions does the triggering; the app needs no webhook.
 5. **Repository permissions**:
