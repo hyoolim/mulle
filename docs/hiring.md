@@ -128,7 +128,7 @@ on any candidate, interviewed or not.
 - **Setup, once:** creates the `geumul-candidate` app (Metadata and Contents read, Issues write), the voice
   every candidate speaks through, and stores `AGENT_CANDIDATE_*` on byeori. Install it on **byeori only**.
   It is woken by nothing but the interview workflow.
-- **The panel:** 1 to 3 employees, the first leads; without `--panel`, everyone if there are 3 or fewer
+- **The panel:** 1 to 4 employees, the first leads; without `--panel`, everyone if there are 4 or fewer
   (the test employee only when named).
 - **What happens:** `./hire` opens an issue "Interview: <name>" as you, then starts
   `.github/workflows/interview.yml` on it, which checks the issue and runs a conversation: one question, one answer, `--questions` times

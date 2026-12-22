@@ -647,16 +647,16 @@ def staff():
 
 
 def resolve_panel(arg):
-    """The panel from --panel, else all staff if 3 or fewer; None when nobody is on staff to interview."""
+    """The panel from --panel, else all staff if 4 or fewer; None when nobody is on staff to interview."""
     on_staff = staff()
     if not arg:
         panel = [n for n in on_staff if n != "test"]
-        if len(panel) > 3:
-            fail(f"more than 3 on staff: pick a panel of 1 to 3 with --panel ({', '.join(on_staff)})")
+        if len(panel) > 4:
+            fail(f"more than 4 on staff: pick a panel of 1 to 4 with --panel ({', '.join(on_staff)})")
         return panel or None
     panel = [n.strip() for n in arg.split(",") if n.strip()]
-    if not 1 <= len(panel) <= 3 or len(set(panel)) != len(panel):
-        fail("the panel is 1 to 3 different staff")
+    if not 1 <= len(panel) <= 4 or len(set(panel)) != len(panel):
+        fail("the panel is 1 to 4 different staff")
     for member in panel:
         if member not in on_staff:
             fail(f"{member} is not on staff (staff: {', '.join(on_staff) or 'nobody'})")
@@ -750,7 +750,7 @@ def question_count(text):
 
 
 def panel_arguments(parser):
-    parser.add_argument("--panel", help="comma-separated staff, 1 to 3, the first leads; default: all staff if 3 or fewer")
+    parser.add_argument("--panel", help="comma-separated staff, 1 to 4, the first leads; default: all staff if 4 or fewer")
     parser.add_argument("--questions", type=question_count, default=8, help="questions per interview, 1 to 20, default 8")
 
 
