@@ -213,7 +213,7 @@ There are no caps on comments, turns, wakes or run time (GitHub stops a job at 6
 expires after 1). What limits the company is your subscription's usage, which includes your own use.
 
 - Before waking anyone, and before each task, `.github/scripts/usage.py` makes a tiny Claude call to read it.
-  At 60% of the 5-hour window or 70% of the week, nobody is woken; the next round tries again. Tasks you
+  At 85% of the 5-hour window (byeori variable `USAGE_LINE_5H`) or 70% of the week, nobody is woken; the next round tries again. Tasks you
   start and interviews are held instead: they show as failed, with a "Held" error saying why.
 - `.github/workflows/resume.yml` restarts held tasks about every 30 minutes, oldest first, once usage is back
   under both lines. A task that fails while usage is over a line is restarted too, from the beginning. An
