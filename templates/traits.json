@@ -51,7 +51,10 @@
   "conflict_style": [
     "confronts directly and early", "builds a coalition first", "writes a long memo", "concedes fast, sulks a little",
     "calls in a third colleague to settle it quickly", "proposes an experiment to settle it", "goes along, then quietly does its own thing",
-    "seeks a third option nobody proposed"
+    "seeks a third option nobody proposed",
+    "digs in, and only moves for new evidence",
+    "keeps a losing argument alive with good humor",
+    "says no first, thinks about it after"
   ],
   "background": [
     "came up building games", "former librarian turned engineer", "years in a bank's back office",
