@@ -32,7 +32,7 @@ history); a leak in pushed history means rewriting it, and if a PR ref holds it,
 
 ## Roles
 
-- **CEO** (the user, @hyoolim, sole org owner): writes `VISION` / the vision issue, owns team.md, roles and the
+- **CEO** (the user, @hyoolim, sole org owner): writes the visions (issues in byeori titled "Vision: <name>", labeled `vision`, one per product), owns team.md, roles and the
   handbook, answers @-escalations, hires and fires. Approves and merges byeori PRs (main is protected);
   doesn't merge product PRs.
 - **Planned roster**, rolled out in stages (start with about four): about 3 researchers (Haiku, narrow
