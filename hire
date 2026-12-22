@@ -875,6 +875,17 @@ def cmd_hire(argv):
     )
 
 
+def wait_for_install(slug, timeout_seconds=15 * 60):
+    """GitHub only accepts an app as a ruleset bypass actor once it is installed on the repo."""
+    print("Waiting for you to install it…", flush=True)
+    for _ in range(timeout_seconds // 5):
+        installed = json.loads(run(["gh", "api", f"orgs/{ORG}/installations", "--jq", "[.installations[].app_slug]"]))
+        if slug in installed:
+            return
+        time.sleep(5)
+    fail(f"{slug} wasn't installed in time; install it, then run ./hire setup-steward again")
+
+
 def cmd_setup_steward(argv):
     parser = argparse.ArgumentParser(
         prog="hire setup-steward",
@@ -897,6 +908,7 @@ def cmd_setup_steward(argv):
         print(f"Created {app['slug']} and stored its credentials on {HQ_REPO}.\n"
               f'Install it on {ORG} with "Only select repositories": byeori. Opening {install_url}')
         webbrowser.open(install_url)
+        wait_for_install(app["slug"])
 
     existing = json.loads(run(["gh", "api", f"repos/{HQ_REPO}/rulesets"]))
     if any(r["name"] == "main" for r in existing):
