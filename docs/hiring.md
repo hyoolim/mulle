@@ -52,18 +52,20 @@ second mention waits for the first run instead of running beside it.
 
 1. **Candidates** are written as below, but kept without asking (`--review` to keep / reroll / edit each).
 2. **Interviews:** for each candidate an issue "Interview: <name>" is opened as you and the panel
-   interviews them (see Interview), all candidates at once.
-3. **Comparison:** once every interview is done, an issue "Opening: <role>" is opened as you, and the
-   panel's lead reads all the interviews and posts `decision: rank: a, b, c`, why, and which one (if any)
-   the panel recommends.
-4. **Summary:** the command prints each candidate's recommendation, the ranking and the links. It waits
+   interviews them (see Interview), all candidates at once. With more than one candidate there are no
+   hire-or-pass verdicts: asked one by one, a panel says "hire" to everyone.
+3. **Ranking:** once every interview is done, an issue "Opening: <role>" is opened as you and byeori's
+   `ranking.yml` runs on it. Everyone on the panel ranks the candidates (one place: who, and who last) without
+   seeing the others' rankings. All of them are posted at once, everyone gets one comment to argue or change
+   their mind, and the lead ends with `decision: rank: a, b, c` and where the panel disagreed.
+4. **Summary:** the command prints everyone's ranking, the panel's and the links. It waits
    for all of this (half an hour or more); Ctrl-C is safe, and `./hire compare <opening>` picks it up again.
 5. **You hire** with `./hire <name>`: the other candidates are passed and every issue of the opening is
    closed with your decision. No hire: `./hire close <opening>`.
 
 With nobody on staff yet (no panel), it stops after the candidates; read them and hire or pass by hand.
 Each opening is recorded in mulle's `openings/<date>-<role>.json` (candidates, panel, issues, ranking,
-outcome), and each candidate's roll names its opening. A panel of 2 and 3 candidates is about 55 runs; `--questions 4` makes it about 31.
+outcome), and each candidate's roll names its opening. A panel of 2 and 3 candidates is about 53 runs; `--questions 4` makes it about 29.
 
 The steps below are also commands of their own, for a direct hire (the first hires, a referral) or for
 hand-picking.
@@ -132,7 +134,7 @@ on any candidate, interviewed or not.
   (the test employee only when named).
 - **What happens:** `./hire` opens an issue "Interview: <name>" as you, then starts
   `.github/workflows/interview.yml` on it, which checks the issue and runs a conversation: one question, one answer, `--questions` times
-  (default 8), with the panelists taking turns. Then the other panelists give hire-or-pass views and the lead posts
+  (default 8), with the panelists taking turns. Then, for a single candidate, the other panelists give hire-or-pass views and the lead posts
   `decision: recommend hire|pass`. The order is fixed, so no employee wakes another and nothing loops. That's two
   runs per question plus one per panelist: 18 with a panel of 2, roughly half an hour.
 - **The candidate** runs on the model in its roll, from its draft in `candidates/` and the job in
@@ -140,7 +142,7 @@ on any candidate, interviewed or not.
   changes. Nothing of its run is saved.
 - **You decide** with `./hire <name>` or `./hire pass <name>` as usual. Either one closes the interview
   issue with your decision and records the panel's recommendation in the roll (`path: interview`,
-  `interview.recommendation`), so you can later compare recommendations, your calls, and how hires
+  `interview.recommendation`, or `interview.ranking` after an opening), so you can later compare recommendations, your calls, and how hires
   worked out. A hire without an interview is recorded as `path: direct`.
 
 ## Hire

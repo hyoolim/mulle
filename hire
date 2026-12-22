@@ -754,18 +754,23 @@ def panel_arguments(parser):
     parser.add_argument("--questions", type=question_count, default=8, help="questions per interview, 1 to 20, default 8")
 
 
-def start_interview(name, panel, meta, questions):
-    """Open the interview issue as the CEO and start the panel on it; return the run id."""
+def start_interview(name, panel, meta, questions, compared=False):
+    """Open the interview issue as the CEO and start the panel on it; return the run id.
+
+    compared: other candidates are up for the same job, so there is no verdict here; ranking.yml follows.
+    """
     role = meta_role(meta)
+    ending = ("Once all the candidates are interviewed, the panel ranks them on a separate issue." if compared else
+              "Then the panel's views and the lead's `decision: recommend hire` or `decision: recommend pass`.")
     body = (f"Interview of **{name}** for [{meta['role']}](https://github.com/{HQ_REPO}/blob/main/roles/{role}.md). "
             f"Who they are: [candidates/{name}.md](https://github.com/{HQ_REPO}/blob/main/candidates/{name}.md).\n\n"
             f"Panel: {', '.join(panel)} ({panel[0]} leads).\n\n"
-            f"{questions} questions, one at a time, each answered before the next; then the panel's views and the lead's "
-            "`decision: recommend hire` or `decision: recommend pass`. I make the final call.")
+            f"{questions} questions, one at a time, each answered before the next. {ending} I make the final call.")
     url = run(["gh", "issue", "create", "--repo", HQ_REPO, "--title", f"Interview: {name}", "--body", body]).strip()
     issue = int(url.rsplit("/", 1)[-1])
     run_id = dispatch("interview.yml", {"candidate": name, "panel": ",".join(panel),
-                                        "candidate-model": meta["model"], "role": role, "issue": issue, "questions": questions})
+                                        "candidate-model": meta["model"], "role": role, "issue": issue, "questions": questions,
+                                        "verdict": str(not compared).lower()})
     meta["interview"] = {"panel": panel, "issue": issue, "run": run_id}
     print(f"Interview of {name} started: {url}")
     return run_id
@@ -781,10 +786,13 @@ def close_interview(name, meta, outcome):
     meta["path"] = "interview"
     meta.setdefault("interview", {}).update({"issue": issue["number"], "recommendation": recommended})
     verb = "hire" if outcome == "hired" else "pass on"
-    note = "" if recommended else " before the panel's decision"
+    ranking = meta.get("opening") and read_opening(meta["opening"])[1].get("ranking")
+    if ranking:
+        meta["interview"]["ranking"] = ranking
+    note = "" if recommended or ranking else " before the panel's decision"
     run(["gh", "issue", "close", str(issue["number"]), "--repo", HQ_REPO,
          "--comment", f"CEO: I {verb} {name}{note}. Thank you, panel."])
-    print(f"Closed interview #{issue['number']} (panel recommended: {recommended or 'nothing yet'}).")
+    print(f"Closed interview #{issue['number']} (panel: {recommended or ranking or 'nothing yet'}).")
 
 
 def cmd_interview(argv):
@@ -840,11 +848,22 @@ def ranking_comment(issue):
     return None
 
 
+def picks(issue, panel):
+    """Each panelist's own latest "rank:" line."""
+    found = {}
+    for comment in issue["comments"]:
+        match = re.search(r"^\W*rank:\W*(.+)$", comment["body"], re.I | re.M)
+        name = comment["author"]["login"].removesuffix("[bot]").removeprefix("geumul-")
+        if match and name in panel and not re.match(r"\s*decision:", comment["body"], re.I):
+            found[name] = match.group(1).strip()
+    return found
+
+
 def cmd_opening(argv):
     parser = argparse.ArgumentParser(
         prog="hire opening",
         description="Open a role: write candidates, have staff interview each and rank them. Then you hire.",
-        epilog="Two runs per question per candidate, plus one per panelist per candidate and one for the ranking.")
+        epilog="Two runs per question per candidate, plus two per panelist and one for the ranking.")
     candidate_arguments(parser, 3)
     panel_arguments(parser)
     parser.add_argument("--review", action="store_true", help="keep / reroll / edit each candidate before interviews")
@@ -883,7 +902,7 @@ def cmd_opening(argv):
     check_on_github([f"candidates/{n}.md" for n in names] + [f"roles/{role_slug(args.role)}.md"])
     for name in names:
         record_path, meta = read_roll(name)
-        start_interview(name, panel, meta, args.questions)
+        start_interview(name, panel, meta, args.questions, compared=len(names) > 1)
         save_roll(record_path, meta)
     opening["interviews"] = {name: read_roll(name)[1]["interview"]["issue"] for name in names}
     save_opening()
@@ -900,36 +919,49 @@ def compare(opening_id):
     print(f"\nInterviews running for {', '.join(names)}. This takes a while; Ctrl-C is safe, "
           f"resume with ./hire compare {opening_id}")
     results = wait_for_runs(runs, "interviews")
-    recommended = {n: recommendation(issue_comments(opening["interviews"][n])) for n in names}
+    broken = [n for n, run_id in zip(names, runs) if results[run_id] != "success"]
+    if broken:
+        fail(f"the interview of {', '.join(broken)} didn't finish. Restart it with gh run rerun RUN --failed --repo "
+             f"{HQ_REPO} ({', '.join(str(read_roll(n)[1]['interview']['run']) for n in broken)}), "
+             f"then ./hire compare {opening_id}")
+
+    def save_opening():
+        opening_path.write_text(json.dumps(opening, indent=2, ensure_ascii=False) + "\n")
 
     if len(names) > 1 and "ranking" not in opening:
         if "issue" not in opening:
             lines = "\n".join(f"- {n}: interview #{opening['interviews'][n]}" for n in names)
-            body = (f"We're hiring a **{opening['role']}**. The candidates and their interviews:\n\n{lines}\n\n"
-                    f"{panel[0]}, you led the panel: please rank them. I make the final call.")
+            body = (f"We're hiring one **{opening['role']}**. The candidates and their interviews:\n\n{lines}\n\n"
+                    f"Panel: {', '.join(panel)} ({panel[0]} leads). Everyone ranks them before seeing anyone else's "
+                    "ranking, then you argue, then the lead sums up with `decision: rank:`. I make the final call.")
             url = run(["gh", "issue", "create", "--repo", HQ_REPO, "--title", f"Opening: {opening['role']}",
                        "--body", body]).strip()
             opening["issue"] = int(url.rsplit("/", 1)[-1])
-            opening_path.write_text(json.dumps(opening, indent=2, ensure_ascii=False) + "\n")
-        interviews = ", ".join(f"#{opening['interviews'][n]} ({n})" for n in names)
-        prompt = (f"You led the interview panel for the {opening['role']} opening. The interviews are issues "
-                  f"{interviews}; who they are is in candidates/ and the job in roles/{role_slug(opening['role'])}.md. Read all of them, then post one comment on "
-                  f"issue #{opening['issue']} that starts with \"decision: rank:\" and the names, best first, "
-                  f"on one line (e.g. \"decision: rank: {', '.join(names)}\"). Then, for each, one or two "
-                  f"sentences on why; which one, if any, the panel recommends hiring (it may be none). "
-                  f"The CEO makes the final call; don't mention them.")
-        print(f"\nAsking {panel[0]} to compare the candidates on issue #{opening['issue']}…")
-        wait_for_runs([dispatch(f"employee-{panel[0]}.yml", {"prompt": prompt})], "the ranking")
-        ranking = ranking_comment(issue_comments(opening["issue"]))
+            save_opening()
+        if "ranking_run" not in opening:
+            opening["ranking_run"] = dispatch("ranking.yml", {
+                "issue": opening["issue"], "role": role_slug(opening["role"]), "panel": ",".join(panel),
+                "candidates": ",".join(f"{n}={opening['interviews'][n]}" for n in names)})
+            save_opening()
+        print(f"\nThe panel is ranking the candidates on issue #{opening['issue']}…")
+        run_id = opening["ranking_run"]
+        if wait_for_runs([run_id], "the ranking")[run_id] != "success":
+            fail(f"the ranking didn't finish. Restart it with gh run rerun {run_id} --failed --repo {HQ_REPO}, "
+                 f"then ./hire compare {opening_id}")
+        issue = issue_comments(opening["issue"])
+        ranking = ranking_comment(issue)
         if ranking:
             opening["ranking"] = ranking.splitlines()[0]
-        opening_path.write_text(json.dumps(opening, indent=2, ensure_ascii=False) + "\n")
+        opening["picks"] = picks(issue, panel)
+        save_opening()
         git_commit(ROOT, [opening_path], f"chore: {opening_id} ranked", True)
 
     print(f"\n{opening['role']}:")
-    for name, run_id in zip(names, runs):
-        status = recommended[name] or f"no recommendation (run {results.get(run_id)})"
-        print(f"  {name:<12} {status:<12} https://github.com/{HQ_REPO}/issues/{opening['interviews'][name]}")
+    for name in names:
+        verdict = recommendation(issue_comments(opening["interviews"][name])) or ""
+        print(f"  {name:<12} {verdict:<5} https://github.com/{HQ_REPO}/issues/{opening['interviews'][name]}")
+    for name, pick in opening.get("picks", {}).items():
+        print(f"  {name} ranks: {pick}")
     if opening.get("issue"):
         print(f"  {opening.get('ranking', 'no ranking posted')}\n"
               f"  https://github.com/{HQ_REPO}/issues/{opening['issue']}")
