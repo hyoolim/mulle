@@ -147,20 +147,18 @@ Options (on `candidates`):
   job description says so. Use it for research roles.
 - `--no-push` (on every command): commit but don't push.
 
-No app gets **Workflows** permission, so no employee can change `.github/workflows/` (their own leash). It also
-means they can't add CI to product repos.
+**What they own.** Every employee's app has Administration, Contents, Issues, Pull requests and Workflows
+write, and Actions and Metadata read. Each run makes two keys from it, both acting as that employee, both lasting an hour:
 
-**What they own.** Every employee's app has Administration, Contents, Issues and Pull requests write, and
-Metadata read. Each run makes two keys from it, both acting as that employee, both lasting an hour:
-
-- the everyday key: every repo, no administration;
-- the admin key: every repo except byeori, used as `as-admin gh …`. It creates repos and changes settings and
-  protection. It covers the repos that exist when the run starts, and there is no admin key while byeori is
+- the everyday key: every repo, no administration and no workflows, so nobody can change byeori's workflows
+  (their own leash);
+- the admin key: every repo except byeori, used as `as-admin gh …` or `as-admin git push …`. It creates repos and
+  changes settings, protection and workflows. It covers the repos that exist when the run starts, and there is no admin key while byeori is
   the org's only repo.
 
-byeori stays yours: never let `employee.yml` give out a key with administration that isn't limited to other
-repos. Reviewing before merging, and asking you before deleting or hiding a repo, are handbook rules, not
-things GitHub enforces. Teams are files in byeori's `teams/`, because GitHub teams can't have apps as members;
+byeori stays yours: never let `employee.yml` give out a key with administration or workflows that isn't limited
+to other repos. An app missing a permission a key asks for can't run at all, so add it to every app first. How product repos review and merge is up to the employees. Asking you before deleting or hiding a repo is a handbook rule, not
+something GitHub enforces. Teams are files in byeori's `teams/`, because GitHub teams can't have apps as members;
 `CODEOWNERS` leaves that folder to the employees.
 
 If the browser step fails or times out, nothing is stored and the candidate stays a candidate; run
