@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hiring for the geumul company.
 
-    ./hire opening --role "tech lead" [--count 3] [--panel a,b] [--review] [--model M] [--web]
+    ./hire opening --role "tech lead" [--count 3] [--panel a,b] [--questions 8] [--review] [--model M] [--web]
         The usual way. Writes candidates, has staff interview each one, has the panel's lead rank
         them, and prints the summary. You only hire: ./hire NAME (the others are passed), or
         ./hire close OPENING for no hire. With nobody on staff yet, it stops after the candidates.
@@ -19,7 +19,7 @@
   Building blocks, for direct or network hires and hand-picking:
     ./hire candidates --role "tech lead" [--count 3] [--model M] [--web]
         Write candidates one by one; keep / reroll / edit each.
-    ./hire interview NAME [--panel a,b,c]
+    ./hire interview NAME [--panel a,b,c] [--questions 8]
         Staff interview one candidate on an issue and recommend hire or pass.
     ./hire compare OPENING
         Resume an opening after its interviews (if ./hire opening was interrupted).
@@ -270,8 +270,13 @@ Current staff and other candidates. Make this one clearly different from them in
 Write in the second person ("You ..."), in plain markdown, short:
 - expertise: 2 or 3 sentences on what you're good at and the kind of work you've done.
 - values: 3 to 5 bullets, each with the trade-off it accepts.
-- voice: 2 to 4 sentences on how it writes, then one example line it might post, in quotes.
+- voice: 2 or 3 sentences on how they write: habits, rhythm, what they never say. Then a line "How you sound:" and
+  six bullets, each a comment they might really post, in quotes, from different moments: agreeing, annoyed, unsure,
+  joking, owning a mistake, chatting off-topic. Show the voice in these; most should be under 20 words, one longer.
 - working_with_others: 2 to 4 bullets on how it collaborates and where it will clash with colleagues.
+Make them sound like someone typing to colleagues, not like an essay: uneven sentences, some loose ends, a real
+opinion or two. No slogans, no neat contrasts ("not X, but Y"), no closing one-liners, no lists of three.
+Their way of talking should show in all sections, not just in voice.
 Do not mention permissions, tools, models, job titles, or where these traits came from. Pick a short given name from
 any culture, romanized: lowercase ascii letters only, 3 to 10 characters, not one of:
 {', '.join(sorted(taken_names())) or '(none)'}.
@@ -736,18 +741,29 @@ def meta_role(meta):
     return meta.get("role_slug") or role_slug(meta["role"])
 
 
-def start_interview(name, panel, meta):
+def question_count(text):
+    if not re.fullmatch(r"[1-9]|1[0-9]|20", text):
+        raise argparse.ArgumentTypeError("1 to 20")
+    return int(text)
+
+
+def panel_arguments(parser):
+    parser.add_argument("--panel", help="comma-separated staff, 1 to 3, the first leads; default: all staff if 3 or fewer")
+    parser.add_argument("--questions", type=question_count, default=8, help="questions per interview, 1 to 20, default 8")
+
+
+def start_interview(name, panel, meta, questions):
     """Open the interview issue as the CEO and start the panel on it; return the run id."""
     role = meta_role(meta)
     body = (f"Interview of **{name}** for [{meta['role']}](https://github.com/{HQ_REPO}/blob/main/roles/{role}.md). "
             f"Who they are: [candidates/{name}.md](https://github.com/{HQ_REPO}/blob/main/candidates/{name}.md).\n\n"
             f"Panel: {', '.join(panel)} ({panel[0]} leads).\n\n"
-            "Two rounds of questions, each answered by the candidate; then the panel's views and the lead's "
+            f"{questions} questions, one at a time, each answered before the next; then the panel's views and the lead's "
             "`decision: recommend hire` or `decision: recommend pass`. I make the final call.")
     url = run(["gh", "issue", "create", "--repo", HQ_REPO, "--title", f"Interview: {name}", "--body", body]).strip()
     issue = int(url.rsplit("/", 1)[-1])
     run_id = dispatch("interview.yml", {"candidate": name, "panel": ",".join(panel),
-                                        "candidate-model": meta["model"], "role": role, "issue": issue})
+                                        "candidate-model": meta["model"], "role": role, "issue": issue, "questions": questions})
     meta["interview"] = {"panel": panel, "issue": issue, "run": run_id}
     print(f"Interview of {name} started: {url}")
     return run_id
@@ -772,9 +788,9 @@ def close_interview(name, meta, outcome):
 def cmd_interview(argv):
     parser = argparse.ArgumentParser(
         prog="hire interview", description="Have staff interview a candidate and recommend hire or pass.",
-        epilog="About 2 runs per panelist per round, plus the candidate's: keep panels small.")
+        epilog="Two runs per question, plus one per panelist at the end.")
     parser.add_argument("name", help="a candidate in byeori/candidates/<name>.md")
-    parser.add_argument("--panel", help="comma-separated staff, 1 to 3, the first leads; default: all staff if 3 or fewer")
+    panel_arguments(parser)
     parser.add_argument("--no-push", action="store_true", help="commit but don't push")
     args = parser.parse_args(argv)
     check_byeori()
@@ -787,7 +803,7 @@ def cmd_interview(argv):
     if open_interview(name):
         fail(f"{name} already has an open interview")
     check_on_github([f"candidates/{name}.md", f"roles/{meta_role(meta)}.md"])
-    start_interview(name, panel, meta)
+    start_interview(name, panel, meta, args.questions)
     save_roll(record_path, meta)
     git_commit(ROOT, [record_path], f"chore: interview {name} with {', '.join(panel)}", not args.no_push)
     print(f"Panel: {', '.join(panel)} ({panel[0]} leads).\n"
@@ -826,9 +842,9 @@ def cmd_opening(argv):
     parser = argparse.ArgumentParser(
         prog="hire opening",
         description="Open a role: write candidates, have staff interview each and rank them. Then you hire.",
-        epilog="With a panel of 2, about 8 runs per candidate plus 1 for the ranking.")
+        epilog="Two runs per question per candidate, plus one per panelist per candidate and one for the ranking.")
     candidate_arguments(parser, 3)
-    parser.add_argument("--panel", help="comma-separated staff, 1 to 3, the first leads; default: all staff if 3 or fewer")
+    panel_arguments(parser)
     parser.add_argument("--review", action="store_true", help="keep / reroll / edit each candidate before interviews")
     args = parser.parse_args(argv)
     check_byeori()
@@ -865,7 +881,7 @@ def cmd_opening(argv):
     check_on_github([f"candidates/{n}.md" for n in names] + [f"roles/{role_slug(args.role)}.md"])
     for name in names:
         record_path, meta = read_roll(name)
-        start_interview(name, panel, meta)
+        start_interview(name, panel, meta, args.questions)
         save_roll(record_path, meta)
     opening["interviews"] = {name: read_roll(name)[1]["interview"]["issue"] for name in names}
     save_opening()
@@ -879,7 +895,7 @@ def compare(opening_id):
     opening_path, opening = read_opening(opening_id)
     names, panel = opening["candidates"], opening["panel"]
     runs = [read_roll(n)[1]["interview"]["run"] for n in names]
-    print(f"\nInterviews running for {', '.join(names)}. This takes a few minutes; Ctrl-C is safe, "
+    print(f"\nInterviews running for {', '.join(names)}. This takes a while; Ctrl-C is safe, "
           f"resume with ./hire compare {opening_id}")
     results = wait_for_runs(runs, "interviews")
     recommended = {n: recommendation(issue_comments(opening["interviews"][n])) for n in names}

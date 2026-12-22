@@ -40,7 +40,7 @@ second mention waits for the first run instead of running beside it.
 ## Openings: the usual way
 
 ```bash
-./hire opening --role "tech lead" --count 3 [--panel kofi,ines] [--review] [--model M] [--web]
+./hire opening --role "tech lead" --count 3 [--panel kofi,ines] [--questions 8] [--review] [--model M] [--web]
 ```
 
 1. **Candidates** are written as below, but kept without asking (`--review` to keep / reroll / edit each).
@@ -50,13 +50,13 @@ second mention waits for the first run instead of running beside it.
    panel's lead reads all the interviews and posts `decision: rank: a, b, c`, why, and which one (if any)
    the panel recommends.
 4. **Summary:** the command prints each candidate's recommendation, the ranking and the links. It waits
-   for all of this (about 10 minutes); Ctrl-C is safe, and `./hire compare <opening>` picks it up again.
+   for all of this (half an hour or more); Ctrl-C is safe, and `./hire compare <opening>` picks it up again.
 5. **You hire** with `./hire <name>`: the other candidates are passed and every issue of the opening is
    closed with your decision. No hire: `./hire close <opening>`.
 
 With nobody on staff yet (no panel), it stops after the candidates; read them and hire or pass by hand.
 Each opening is recorded in mulle's `openings/<date>-<role>.json` (candidates, panel, issues, ranking,
-outcome), and each candidate's roll names its opening. A panel of 2 and 3 candidates is about 25 runs.
+outcome), and each candidate's roll names its opening. A panel of 2 and 3 candidates is about 55 runs; `--questions 4` makes it about 31.
 
 The steps below are also commands of their own, for a direct hire (the first hires, a referral) or for
 hand-picking.
@@ -124,10 +124,10 @@ on any candidate, interviewed or not.
 - **The panel:** 1 to 3 employees, the first leads; without `--panel`, everyone if there are 3 or fewer
   (the test employee only when named).
 - **What happens:** `./hire` opens an issue "Interview: <name>" as you, then starts
-  `.github/workflows/interview.yml` on it, which checks the issue and runs fixed rounds, one run each: every panelist asks (at most 2 questions), the candidate answers, every panelist
-  follows up, the candidate answers, the other panelists give hire-or-pass views, and the lead posts
-  `decision: recommend hire|pass`. Fixed rounds mean no employee wakes another, so
-  nothing loops. A panel of 2 is 8 runs.
+  `.github/workflows/interview.yml` on it, which checks the issue and runs a conversation: one question, one answer, `--questions` times
+  (default 8), with the panelists taking turns. Then the other panelists give hire-or-pass views and the lead posts
+  `decision: recommend hire|pass`. The order is fixed, so no employee wakes another and nothing loops. That's two
+  runs per question plus one per panelist: 18 with a panel of 2, roughly half an hour.
 - **The candidate** runs on the model in its roll, from its draft in `candidates/` and the job in
   `roles/`, with only `gh issue view` and `gh issue comment`, and is told it isn't an employee yet: no
   changes. Nothing of its run is saved.
