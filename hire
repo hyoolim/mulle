@@ -543,12 +543,20 @@ def cmd_interview(argv):
             ["git", "-C", str(BYEORI), "cat-file", "-e", f"origin/main:candidates/{name}.md"]).returncode != 0:
         fail(f"commit and push candidates/{name}.md first: the interview reads it from GitHub")
 
+    # The CEO opens the issue (as you, from gh); the workflow only runs the panel's turns on it.
+    body = (f"Interview of **{name}**. Their charter, as it would be if hired: "
+            f"[candidates/{name}.md](https://github.com/{HQ_REPO}/blob/main/candidates/{name}.md).\n\n"
+            f"Panel: {', '.join(panel)} ({panel[0]} leads).\n\n"
+            "Two rounds of questions, each answered by the candidate; then the panel's views and the lead's "
+            "`decision: recommend hire` or `decision: recommend pass`. I make the final call.")
+    url = run(["gh", "issue", "create", "--repo", HQ_REPO, "--title", f"Interview: {name}", "--body", body]).strip()
+    issue = url.rsplit("/", 1)[-1]
     run(["gh", "workflow", "run", "interview.yml", "--repo", HQ_REPO, "-f", f"candidate={name}",
-         "-f", f"panel={','.join(panel)}", "-f", f"candidate-model={meta['model']}"])
-    meta["interview"] = {"panel": panel}
+         "-f", f"panel={','.join(panel)}", "-f", f"candidate-model={meta['model']}", "-f", f"issue={issue}"])
+    meta["interview"] = {"panel": panel, "issue": int(issue)}
     save_roll(record_path, meta)
     git_commit(ROOT, [record_path], f"chore: interview {name} with {', '.join(panel)}", not args.no_push)
-    print(f"Interview started: panel {', '.join(panel)} ({panel[0]} leads). It opens an issue \"Interview: {name}\".\n"
+    print(f"Interview started on {url}: panel {', '.join(panel)} ({panel[0]} leads).\n"
           f"Watch: gh run list --repo {HQ_REPO} --workflow interview.yml\n"
           f"Then decide: ./hire {name}  or  ./hire pass {name}")
 

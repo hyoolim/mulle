@@ -46,8 +46,8 @@ on any candidate, interviewed or not.
   It is woken by nothing but the interview workflow.
 - **The panel:** 1 to 3 staff, the first leads; without `--panel`, all staff if there are 3 or fewer (the
   test agent only when named).
-- **What happens:** `.github/workflows/interview.yml` opens an issue "Interview: <name>" and runs fixed
-  rounds, one run each: every panelist asks (at most 2 questions), the candidate answers, every panelist
+- **What happens:** `./hire` opens an issue "Interview: <name>" as you, then starts
+  `.github/workflows/interview.yml` on it, which checks the issue and runs fixed rounds, one run each: every panelist asks (at most 2 questions), the candidate answers, every panelist
   follows up, the candidate answers, the other panelists give hire-or-pass views, and the lead posts
   `decision: recommend hire|pass` mentioning you. Fixed rounds mean no agent wakes another, so nothing
   loops. A panel of 2 is 8 runs.
