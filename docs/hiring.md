@@ -23,11 +23,9 @@ ruleset `main`: pull requests with a code owner's approval, no force pushes or d
 (repository admin, so `./hire` can push) and the steward past it.
 
 **Mentions.** An employee wakes when the CEO or a colleague mentions them in a new comment or issue in
-byeori. `.github/scripts/gate.py` checks the author against `team.md` and stops loops: colleagues' mentions
-no longer wake anyone after 20 employee comments on an issue since the CEO last wrote there, or after 20
-wakes of one employee by colleagues in 24 hours. It says so once on the issue. The CEO's mentions always
-work, and a comment from the CEO restarts a stopped thread. Colleagues can't wake each other on interview
-and opening issues. When a colleague did the waking, tools that `allowed-tools` doesn't list are denied.
+byeori. `.github/scripts/gate.py` checks the author against `team.md`. Colleagues can't wake each other on
+interview and opening issues. When a colleague did the waking, tools that `allowed-tools` doesn't list are
+denied. Nothing stops two employees from going back and forth except usage (see Usage and pausing).
 
 **One thing at a time.** Each employee's runs share a queue (`queue: max`, first in first out), so a
 second mention waits for the first run instead of running beside it.
@@ -159,11 +157,33 @@ that app (see Fire) and run it again.
   (You can still edit their folder directly as admin, but that rewrites someone's identity behind their
   back.)
 - Their role (promotion, reassignment): edit `team.md`, and `roles/<role>.md` for the job itself.
-- Model, turn cap: edit `.github/workflows/employee-<name>.yml`'s `with:` (`model`; add `max-turns`, default 30).
+- Model: edit `model` in `.github/workflows/employee-<name>.yml`.
 - Permissions: the app's page (org → Settings → GitHub Apps → the app → Permissions & events), then accept
   the change on the installation. Update the role's job description to match.
-- Something for every employee (run caps, allowed tools, saving): edit `.github/workflows/employee.yml`;
-  limits on mentions: `.github/scripts/gate.py`.
+- Something for every employee (allowed tools, saving): edit `.github/workflows/employee.yml`; who can wake
+  them: `.github/scripts/gate.py`; how much usage they get: see Usage and pausing.
+
+## Usage and pausing
+
+There are no caps on comments, turns, wakes or run time (GitHub stops a job at 6 hours, and an app token
+expires after 1). What limits the company is your subscription's usage, which includes your own use.
+
+- Before each run, `.github/scripts/usage.py` makes a tiny Claude call to read it. At 60% of the 5-hour
+  window or 70% of the week, the run is held: it shows as failed, with a "Held" error saying why.
+- `.github/workflows/resume.yml` restarts held runs every 30 minutes, oldest first, once usage is back
+  under both lines. A run that fails while usage is over a line is restarted too, from the beginning.
+- Move the lines (percent), for example:
+
+  ```bash
+  gh variable set USAGE_LINE_WEEK --repo geumul/byeori --body 50
+  ```
+
+  ```bash
+  gh variable set USAGE_LINE_5H --repo geumul/byeori --body 40
+  ```
+
+- `./hire pause` holds all new work, yours included; runs already going finish. `./hire resume` lets it go.
+- Held runs older than 29 days are not restarted.
 
 ## Fire
 
