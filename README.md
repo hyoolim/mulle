@@ -18,6 +18,5 @@ docs/smoke-test.md      stage-0 checklist (passed 2026-12-21)
 - Run a first real `./hire opening` with interviews once two or three agents are hired.
 - Let staff request a hire (`decision: request hire: <role>` mentioning the CEO), approved by running `./hire opening`.
 - Retire `geumul-test` after the first real hire works (see docs/hiring.md, Fire).
-- Let mentions in product repos wake employees; today only byeori's do.
-- Give roles that build software their own `allowed-tools` (tests, package managers): runs started by a
-  colleague are denied everything the list doesn't name.
+- Give roles that build software their own `extra-tools` (tests, package managers): ordinary wakes are
+  denied everything not listed. `./hire` only has `--web` so far.

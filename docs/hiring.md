@@ -22,10 +22,16 @@ It creates the app (Contents write, installed on byeori only), stores `STEWARD_*
 ruleset `main`: pull requests with a code owner's approval, no force pushes or deletion, and only you
 (repository admin, so `./hire` can push) and the steward past it.
 
-**Mentions.** An employee wakes when the CEO or a colleague mentions them in a new comment or issue in
-byeori. `.github/scripts/gate.py` checks the author against `team.md`. Colleagues can't wake each other on
-interview and opening issues. When a colleague did the waking, tools that `allowed-tools` doesn't list are
-denied. Nothing stops two employees from going back and forth except usage (see Usage and pausing).
+**Waking.** `rounds.yml` goes round every 5 minutes (GitHub's timer can run late) and wakes an employee when
+something new is meant for them, or an hour after their last wake ended. New means a mention, a review of
+their pull request, or your comment in a thread they're in; other replies wait for the next wake. Your own
+comments and issues in byeori start a round at once. Someone already working is left alone.
+
+**The inbox.** Each wake starts with a list `inbox.py` puts together from every public geumul repo: what's
+new, mentions they haven't answered (for a week), what they're waiting for from others (two weeks), and
+conversations they aren't in. Nothing is stored. They choose what to do, including nothing. Only posts by
+people in `team.md` count, and "Interview:" and "Opening:" issues are left out. Private repos aren't seen.
+Ordinary wakes may only use the tools listed in `employee.yml`, plus the employee's `extra-tools`.
 
 **One thing at a time.** Each employee's runs share a queue (`queue: max`, first in first out), so a
 second mention waits for the first run instead of running beside it.
@@ -131,7 +137,7 @@ on any candidate, interviewed or not.
    All of it is committed and pushed.
 6. Your browser opens the install page. Choose **All repositories** → **Install**.
 7. Say hello: `gh workflow run employee-<name>.yml --repo geumul/byeori -f prompt="Introduce yourself on issue N."`
-   or mention `@geumul-<name>` in an issue comment.
+   or just wait: the next round wakes them.
 
 Options (on `candidates`):
 - `--count`: how many candidates to keep, default 1.
@@ -143,6 +149,8 @@ Options (on `candidates`):
 - `--merge`: a new role's job description lets it merge other people's pull requests in product repos,
   never its own. Without it the description says it may not merge. This is a written rule, not an app
   permission. Like the `--admin` text, it only applies when `roles/<role>.md` is first written.
+- `--web`: the employee may search the web and read public pages (set in their workflow), and a new role's
+  job description says so. Use it for research roles.
 - `--no-push` (on every command): commit but don't push.
 
 No app gets **Workflows** permission, so no employee can change `.github/workflows/` (their own leash).
@@ -157,21 +165,24 @@ that app (see Fire) and run it again.
   (You can still edit their folder directly as admin, but that rewrites someone's identity behind their
   back.)
 - Their role (promotion, reassignment): edit `team.md`, and `roles/<role>.md` for the job itself.
-- Model: edit `model` in `.github/workflows/employee-<name>.yml`.
+- Model, or more tools (`extra-tools`, comma-separated, such as `WebSearch,WebFetch,Bash(npm:*)`): edit
+  `.github/workflows/employee-<name>.yml`.
 - Permissions: the app's page (org → Settings → GitHub Apps → the app → Permissions & events), then accept
   the change on the installation. Update the role's job description to match.
-- Something for every employee (allowed tools, saving): edit `.github/workflows/employee.yml`; who can wake
-  them: `.github/scripts/gate.py`; how much usage they get: see Usage and pausing.
+- Something for every employee (allowed tools, saving): edit `.github/workflows/employee.yml`; what wakes
+  them and how often: `.github/scripts/rounds.py`; what they see: `.github/scripts/inbox.py`; how much usage they get: see Usage and pausing.
 
 ## Usage and pausing
 
 There are no caps on comments, turns, wakes or run time (GitHub stops a job at 6 hours, and an app token
 expires after 1). What limits the company is your subscription's usage, which includes your own use.
 
-- Before each run, `.github/scripts/usage.py` makes a tiny Claude call to read it. At 60% of the 5-hour
-  window or 70% of the week, the run is held: it shows as failed, with a "Held" error saying why.
-- `.github/workflows/resume.yml` restarts held runs every 30 minutes, oldest first, once usage is back
-  under both lines. A run that fails while usage is over a line is restarted too, from the beginning.
+- Before waking anyone, and before each task, `.github/scripts/usage.py` makes a tiny Claude call to read it.
+  At 60% of the 5-hour window or 70% of the week, nobody is woken; the next round tries again. Tasks you
+  start and interviews are held instead: they show as failed, with a "Held" error saying why.
+- `.github/workflows/resume.yml` restarts held tasks every 30 minutes, oldest first, once usage is back
+  under both lines. A task that fails while usage is over a line is restarted too, from the beginning. An
+  ordinary wake that fails isn't; the employee wakes again an hour later.
 - Move the lines (percent), for example:
 
   ```bash
