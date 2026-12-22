@@ -7,7 +7,8 @@
         ./hire close OPENING for no hire. With nobody on staff yet, it stops after the candidates.
     ./hire NAME
         Hire candidate NAME: you click "Create GitHub App" (pre-filled from a manifest) and "Install";
-        its credentials are stored on byeori, and candidates/NAME.md becomes agents/NAME/charter.md.
+        its credentials are stored on byeori, candidates/NAME.md becomes employees/NAME/me.md, and
+        team.md gets a row for them in their role.
     ./hire pass NAME
         Pass on a candidate; it moves to candidates/passed/ for the record.
 
@@ -20,8 +21,11 @@
         Resume an opening after its interviews (if ./hire opening was interrupted).
     ./hire setup-interviews
         Once: create the geumul-candidate app that candidates speak through in interviews.
+    ./hire setup-steward
+        Once: create the geumul-steward app that saves each employee's folder, and protect byeori's main.
 
-Candidates go to byeori/candidates/<name>.md; how each was made (role, model, admin, the roll)
+Candidates go to byeori/candidates/<name>.md (who they are, never their role) and new roles to
+byeori/roles/<role>.md (the job); how each was made (role, model, admin, the roll)
 goes to mulle/rolls/<name>.json, and openings to mulle/openings/, never byeori. Runs from mulle
 against a byeori checkout: ../byeori, or set BYEORI=/path/to/byeori.
 
@@ -64,7 +68,9 @@ BASE_PERMISSIONS = {
 ADMIN_PERMISSIONS = {"administration": "write"}  # create repos, set rulesets / branch protection
 CANDIDATE_APP = "candidate"  # geumul-candidate: every candidate speaks through it in interviews
 CANDIDATE_PERMISSIONS = {"metadata": "read", "contents": "read", "issues": "write"}
-ADMIN_CHARTER_LINE = (
+STEWARD_APP = "steward"  # geumul-steward: saves employees/<name>/ to main after each run, the only app past main's ruleset
+STEWARD_PERMISSIONS = {"metadata": "read", "contents": "write"}
+ADMIN_ROLE_LINE = (
     "- You may create repositories in the geumul org and set rulesets or branch protection on them."
 )
 
@@ -183,13 +189,16 @@ def convert(code):
 
 # --- candidates: a random roll, written up by Claude, kept or rerolled by the CEO ---------------
 #
-# byeori (the agents' world) only ever sees plain charters: candidates/<name>.md, then
-# agents/<name>/charter.md. How a candidate was made (role, model, admin, the dice) stays here in
+# byeori (the employees' world) only ever sees who someone is: candidates/<name>.md, then
+# employees/<name>/me.md. How a candidate was made (role, model, admin, the dice) stays here in
 # rolls/<name>.json, so agents never learn their personalities were rolled.
 
 WRITER_MODEL = "claude-opus-5-5"
-SECTIONS = ("role", "values", "voice", "working_with_others")
+SECTIONS = ("expertise", "values", "voice", "working_with_others")
 CANDIDATES = BYEORI / "candidates"
+EMPLOYEES = BYEORI / "employees"
+ROLES = BYEORI / "roles"
+TEAM = BYEORI / "team.md"
 PASSED = CANDIDATES / "passed"
 
 
@@ -202,7 +211,7 @@ def roll_traits():
 def excerpt(path):
     text = path.read_text()
     keep = []
-    for heading in ("Role", "Values", "Voice"):
+    for heading in ("Expertise", "Values", "Voice"):
         match = re.search(rf"^## {heading}\n(.*?)(?=^## |\Z)", text, re.S | re.M)
         if match:
             keep.append(f"{heading}: {' '.join(match.group(1).split())}")
@@ -212,16 +221,16 @@ def excerpt(path):
 def current_people():
     """Staff and open candidates, so a new candidate comes out different from all of them."""
     people = []
-    for charter in sorted((BYEORI / "agents").glob("*/charter.md")):
-        if charter.parent.name != "test":  # the plumbing test agent isn't staff
-            people.append(f"- {charter.parent.name} (staff): {excerpt(charter)}")
+    for me in sorted(EMPLOYEES.glob("*/me.md")):
+        if me.parent.name != "test":  # the plumbing test employee isn't staff
+            people.append(f"- {me.parent.name} (employee): {excerpt(me)}")
     for candidate in sorted(CANDIDATES.glob("*.md")):
         people.append(f"- {candidate.stem} (candidate): {excerpt(candidate)}")
     return people
 
 
 def taken_names():
-    names = {p.name for p in (BYEORI / "agents").iterdir() if p.is_dir()} | {CANDIDATE_APP}
+    names = {p.name for p in EMPLOYEES.iterdir() if p.is_dir()} | {CANDIDATE_APP, STEWARD_APP}
     for folder in (CANDIDATES, PASSED, ROLLS):
         names.update(p.stem for p in folder.glob("*.*"))
     return names
@@ -232,15 +241,17 @@ def valid_name(name):
 
 
 def write_persona(role, traits, people):
-    """Ask the local Claude Code CLI (the CEO's subscription) to turn a role and a roll into charter sections."""
+    """Ask the local Claude Code CLI (the CEO's subscription) to turn a role and a roll into a person."""
     trait_lines = "\n".join(f"- {axis.replace('_', ' ')}: {value}" for axis, value in traits.items())
     people_lines = "\n".join(people) or "- (nobody yet)"
-    prompt = f"""You are writing the charter for a job candidate at geumul, an experimental software company
-staffed entirely by AI agents who work through GitHub issues and pull requests. A human CEO sets direction,
-hires, and answers escalations. If hired, the charter is the agent's identity: it reads it at the start of
-every run.
+    prompt = f"""You are writing who a job candidate is, for geumul, an experimental software company staffed
+entirely by AI employees who work through GitHub issues and pull requests. A human CEO sets direction,
+hires, and answers escalations. If hired, this becomes the employee's me.md, their identity, which they read
+at the start of every run and may revise as they grow.
 
-The job: {role}
+The opening is for: {role}
+Write a person whose expertise would suit that job, but describe the person, not the job: never name a job
+title or role, because roles at geumul are assigned separately and can change.
 
 Build one coherent, specific person from these traits. Keep the rough edges: do not soften the blind spot
 into a strength or make everything balanced.
@@ -250,15 +261,34 @@ Current staff and other candidates. Make this one clearly different from them in
 {people_lines}
 
 Write in the second person ("You ..."), in plain markdown, short:
-- role: 2 or 3 sentences on what this job concretely covers at this company.
+- expertise: 2 or 3 sentences on what you're good at and the kind of work you've done.
 - values: 3 to 5 bullets, each with the trade-off it accepts.
 - voice: 2 to 4 sentences on how it writes, then one example line it might post, in quotes.
 - working_with_others: 2 to 4 bullets on how it collaborates and where it will clash with colleagues.
-Do not mention permissions, tools, models, or where these traits came from. Pick a short given name from
+Do not mention permissions, tools, models, job titles, or where these traits came from. Pick a short given name from
 any culture, romanized: lowercase ascii letters only, 3 to 10 characters, not one of:
 {', '.join(sorted(taken_names())) or '(none)'}.
 
 Output only a JSON object with the string keys: name, {", ".join(SECTIONS)}."""
+    persona = ask_claude(prompt, ("name",) + SECTIONS)
+    persona["name"] = persona["name"].strip().lower()
+    return persona
+
+
+def me_text(persona):
+    values = {"slug": f"{ORG}-{persona['name']}"}
+    values.update({key: persona[key].strip() for key in SECTIONS})
+    return render("me.md", values)
+
+
+# --- roles: job descriptions in byeori/roles/, owned by the CEO --------------------------------
+
+def role_slug(role):
+    return re.sub(r"[^a-z0-9]+", "-", role.lower()).strip("-")[:40] or "role"
+
+
+def ask_claude(prompt, keys):
+    """One JSON object with these string keys from the local Claude Code CLI, or fail."""
     with tempfile.TemporaryDirectory() as empty_dir:  # no project files for it to pick up
         result = subprocess.run(
             ["claude", "-p", "--model", WRITER_MODEL, "--output-format", "json"],
@@ -270,25 +300,37 @@ Output only a JSON object with the string keys: name, {", ".join(SECTIONS)}."""
         if envelope.get("is_error"):
             raise ValueError(envelope.get("result", "error"))
         text = envelope["result"]
-        persona = json.loads(text[text.index("{"):text.rindex("}") + 1])
-        if not all(isinstance(persona.get(key), str) and persona[key].strip() for key in ("name",) + SECTIONS):
+        answer = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        if not all(isinstance(answer.get(key), str) and answer[key].strip() for key in keys):
             raise ValueError("missing keys")
-        persona["name"] = persona["name"].strip().lower()
-        return persona
+        return answer
     except (ValueError, KeyError, json.JSONDecodeError) as error:
         detail = envelope.get("result") if envelope.get("is_error") else None
         lines = (detail or result.stderr or str(error)).strip().splitlines()
-        fail(f"Claude could not write the charter: {lines[-1] if lines else error}")
+        fail(f"Claude could not answer: {lines[-1] if lines else error}")
 
 
-def charter_text(persona, admin):
-    values = {
-        "name": persona["name"],
-        "slug": f"{ORG}-{persona['name']}",
-        "admin_permissions": ADMIN_CHARTER_LINE if admin else "",
-    }
-    values.update({key: persona[key].strip() for key in SECTIONS})
-    return render("charter.md", values).replace("\n\n- You may not", "\n- You may not")
+def ensure_role(role, admin):
+    """roles/<slug>.md for this role; written by Claude from the role's name if it doesn't exist yet."""
+    slug = role_slug(role)
+    path = ROLES / f"{slug}.md"
+    if path.exists():
+        return slug, path, False
+    print(f"Writing the job description for {role} (roles/{slug}.md)…")
+    answer = ask_claude(f"""Write the job description for a {role} at geumul, an experimental software company
+staffed entirely by AI employees who work as peers through GitHub issues and pull requests; a human CEO sets
+direction, hires, and settles what they can't. Describe the job, not a person. In plain markdown, short:
+- responsibilities: 3 to 6 bullets on what this job covers here.
+- decisions: 2 to 4 bullets on which decisions are this role's to make, and which it must bring to others.
+Do not mention tools, models, or permissions.
+
+Output only a JSON object with the string keys: responsibilities, decisions.""", ("responsibilities", "decisions"))
+    ROLES.mkdir(exist_ok=True)
+    text = render("role.md", {"title": role, "responsibilities": answer["responsibilities"].strip(),
+                              "decisions": answer["decisions"].strip(),
+                              "admin_permissions": ADMIN_ROLE_LINE if admin else ""})
+    path.write_text(text.replace("\n\n- You may not", "\n- You may not"))
+    return slug, path, True
 
 
 def read_roll(name):
@@ -327,16 +369,17 @@ def show(text):
 
 
 def check_byeori():
-    if not (BYEORI / ".git").exists() or not (BYEORI / ".github" / "workflows" / "agent.yml").exists():
+    if not (BYEORI / ".git").exists() or not (BYEORI / ".github" / "workflows" / "employee.yml").exists():
         fail(f"{BYEORI} is not a byeori checkout (set BYEORI=/path/to/byeori)")
 
 
 def generate_candidates(role, count, model, admin, review, opening=None):
-    """Roll and write up candidates until `count` are kept: [(charter path, roll path)].
+    """Roll and write up candidates until `count` are kept: [(candidate path, roll path)].
 
     With review the CEO keeps, rerolls or edits each one; without, every valid one is kept.
     """
     CANDIDATES.mkdir(exist_ok=True)
+    ensure_role(role, admin)
     kept = []
     while len(kept) < count:
         print(f"\nCandidate {len(kept) + 1} of {count}: rolling a personality and asking Claude to write it up…")
@@ -346,7 +389,7 @@ def generate_candidates(role, count, model, admin, review, opening=None):
         if not valid_name(name) or name in taken_names():
             print(f"Name {name!r} is invalid or taken; rerolling.")
             continue
-        text = charter_text(persona, admin)
+        text = me_text(persona)
         if review:
             show(text)
             print("Roll: " + "; ".join(f"{axis}: {value}" for axis, value in traits.items()))
@@ -363,8 +406,8 @@ def generate_candidates(role, count, model, admin, review, opening=None):
                 continue
         path = CANDIDATES / f"{name}.md"
         path.write_text(text)
-        record = {"name": name, "role": role, "model": model, "admin": admin, "status": "candidate",
-                  "traits": traits}
+        record = {"name": name, "role": role, "role_slug": role_slug(role), "model": model, "admin": admin,
+                  "status": "candidate", "traits": traits}
         if opening:
             record["opening"] = opening
         record_path = ROLLS / f"{name}.json"
@@ -377,7 +420,8 @@ def generate_candidates(role, count, model, admin, review, opening=None):
 def commit_candidates(kept, role, push):
     names = ", ".join(path.stem for path, _ in kept)
     git_commit(ROOT, [record for _, record in kept], f"chore: roll candidates for {role}: {names}", push)
-    git_commit(BYEORI, [path for path, _ in kept], f"chore: candidates for {role}: {names}", push)
+    git_commit(BYEORI, [path for path, _ in kept] + [ROLES / f"{role_slug(role)}.md"],
+               f"chore: candidates for {role}: {names}", push)
 
 
 def check_model(model):
@@ -411,9 +455,9 @@ def cmd_candidates(argv):
 # --- interviews: staff interview a candidate on an issue; the CEO still decides -----------------
 
 def staff():
-    """Agents on staff: a charter and a workflow. The plumbing test agent counts, for testing."""
-    return sorted(p.parent.name for p in (BYEORI / "agents").glob("*/charter.md")
-                  if (BYEORI / ".github" / "workflows" / f"agent-{p.parent.name}.yml").exists())
+    """Employees: a me.md and a workflow. The plumbing test employee counts, for testing."""
+    return sorted(p.parent.name for p in EMPLOYEES.glob("*/me.md")
+                  if (BYEORI / ".github" / "workflows" / f"employee-{p.parent.name}.yml").exists())
 
 
 def resolve_panel(arg):
@@ -439,15 +483,14 @@ def check_interviews_ready():
         fail("the geumul-candidate app isn't set up yet: run ./hire setup-interviews")
 
 
-def check_on_github(names):
-    """Interviews read charters from GitHub, so they must be pushed as they are here."""
+def check_on_github(rels):
+    """Interviews read candidates and roles from GitHub, so they must be pushed as they are here."""
     run(["git", "-C", str(BYEORI), "fetch", "-q", "origin", "main"])
-    for name in names:
-        rel = f"candidates/{name}.md"
+    for rel in rels:
         if subprocess.run(["git", "-C", str(BYEORI), "cat-file", "-e", f"origin/main:{rel}"],
                           capture_output=True).returncode != 0 or subprocess.run(
                 ["git", "-C", str(BYEORI), "diff", "--quiet", "origin/main", "--", rel]).returncode != 0:
-            fail(f"commit and push {rel} first: the interview reads it from GitHub")
+            fail(f"commit and push byeori/{rel} first: the interview reads it from GitHub")
 
 
 def dispatch(workflow, fields):
@@ -501,17 +544,22 @@ def recommendation(issue):
     return None
 
 
+def meta_role(meta):
+    return meta.get("role_slug") or role_slug(meta["role"])
+
+
 def start_interview(name, panel, meta):
     """Open the interview issue as the CEO and start the panel on it; return the run id."""
-    body = (f"Interview of **{name}**. Their charter, as it would be if hired: "
-            f"[candidates/{name}.md](https://github.com/{HQ_REPO}/blob/main/candidates/{name}.md).\n\n"
+    role = meta_role(meta)
+    body = (f"Interview of **{name}** for [{meta['role']}](https://github.com/{HQ_REPO}/blob/main/roles/{role}.md). "
+            f"Who they are: [candidates/{name}.md](https://github.com/{HQ_REPO}/blob/main/candidates/{name}.md).\n\n"
             f"Panel: {', '.join(panel)} ({panel[0]} leads).\n\n"
             "Two rounds of questions, each answered by the candidate; then the panel's views and the lead's "
             "`decision: recommend hire` or `decision: recommend pass`. I make the final call.")
     url = run(["gh", "issue", "create", "--repo", HQ_REPO, "--title", f"Interview: {name}", "--body", body]).strip()
     issue = int(url.rsplit("/", 1)[-1])
     run_id = dispatch("interview.yml", {"candidate": name, "panel": ",".join(panel),
-                                        "candidate-model": meta["model"], "issue": issue})
+                                        "candidate-model": meta["model"], "role": role, "issue": issue})
     meta["interview"] = {"panel": panel, "issue": issue, "run": run_id}
     print(f"Interview of {name} started: {url}")
     return run_id
@@ -550,7 +598,7 @@ def cmd_interview(argv):
     check_interviews_ready()
     if open_interview(name):
         fail(f"{name} already has an open interview")
-    check_on_github([name])
+    check_on_github([f"candidates/{name}.md", f"roles/{meta_role(meta)}.md"])
     start_interview(name, panel, meta)
     save_roll(record_path, meta)
     git_commit(ROOT, [record_path], f"chore: interview {name} with {', '.join(panel)}", not args.no_push)
@@ -620,11 +668,11 @@ def cmd_opening(argv):
     commit_candidates(kept, args.role, not args.no_push)
     if not panel:
         git_commit(ROOT, [opening_path], f"chore: open {opening_id}", not args.no_push)
-        print(f"\nNobody on staff to interview yet. Read the charters in byeori/candidates/ and hire one with "
+        print(f"\nNobody on staff to interview yet. Read the candidates in byeori/candidates/ and hire one with "
               f"./hire NAME (the others are then passed), or ./hire pass NAME.")
         return
 
-    check_on_github(names)
+    check_on_github([f"candidates/{n}.md" for n in names] + [f"roles/{role_slug(args.role)}.md"])
     for name in names:
         record_path, meta = read_roll(name)
         start_interview(name, panel, meta)
@@ -657,13 +705,13 @@ def compare(opening_id):
             opening_path.write_text(json.dumps(opening, indent=2, ensure_ascii=False) + "\n")
         interviews = ", ".join(f"#{opening['interviews'][n]} ({n})" for n in names)
         prompt = (f"You led the interview panel for the {opening['role']} opening. The interviews are issues "
-                  f"{interviews}; the charters are in candidates/. Read all of them, then post one comment on "
+                  f"{interviews}; who they are is in candidates/ and the job in roles/{role_slug(opening['role'])}.md. Read all of them, then post one comment on "
                   f"issue #{opening['issue']} that starts with \"decision: rank:\" and the names, best first, "
                   f"on one line (e.g. \"decision: rank: {', '.join(names)}\"). Then, for each, one or two "
                   f"sentences on why; which one, if any, the panel recommends hiring (it may be none); and "
-                  f"mention @hyoolim: the CEO makes the final call. Then add a short entry to your journal.")
+                  f"mention @hyoolim: the CEO makes the final call.")
         print(f"\nAsking {panel[0]} to compare the candidates on issue #{opening['issue']}…")
-        wait_for_runs([dispatch(f"agent-{panel[0]}.yml", {"prompt": prompt})], "the ranking")
+        wait_for_runs([dispatch(f"employee-{panel[0]}.yml", {"prompt": prompt})], "the ranking")
         ranking = ranking_comment(issue_comments(opening["issue"]))
         if ranking:
             opening["ranking"] = ranking.splitlines()[0]
@@ -751,10 +799,17 @@ def cmd_pass(argv):
     pass_candidate(args.name, not args.no_push)
 
 
+def add_to_team(name, slug, role, role_file):
+    """A row in team.md: who holds which role, and since when."""
+    row = f"| {name} | [{role}](roles/{role_file}.md) | @{slug} | {time.strftime('%Y-%m-%d')} |"
+    text = TEAM.read_text()
+    TEAM.write_text(text.rstrip("\n") + "\n" + row + "\n")
+
+
 def cmd_hire(argv):
     parser = argparse.ArgumentParser(
-        prog="hire", description="Hire a candidate: create its GitHub App, store its credentials, make it staff.",
-        epilog='First write candidates: ./hire candidates --role "tech lead" --count 3',
+        prog="hire", description="Hire a candidate: create their GitHub App, store its credentials, add them to the team.",
+        epilog='Usually after an opening: ./hire opening --role "tech lead"',
     )
     parser.add_argument("name", help="a candidate in byeori/candidates/<name>.md")
     parser.add_argument("--no-push", action="store_true", help="commit but don't push")
@@ -766,21 +821,22 @@ def cmd_hire(argv):
     if not valid_name(name) or not source.exists():
         fail(f"no candidate byeori/candidates/{name}.md (see ./hire candidates --help)")
     record_path, meta = read_roll(name)
-    charter = source.read_text()
+    me = source.read_text()
     key = name.upper().replace("-", "_")
-    agent_dir = BYEORI / "agents" / name
-    workflow = BYEORI / ".github" / "workflows" / f"agent-{name}.yml"
-    for path in (agent_dir, workflow):
+    folder = EMPLOYEES / name
+    workflow = BYEORI / ".github" / "workflows" / f"employee-{name}.yml"
+    for path in (folder, workflow):
         if path.exists():
             fail(f"byeori/{path.relative_to(BYEORI)} already exists")
     run(["gh", "auth", "status"])
 
-    show(charter)
+    show(me)
     print(f"Role: {meta['role']}. Model: {meta['model']}. Admin: {'yes' if meta['admin'] else 'no'}.")
     if input(f"Hire {name}? [y/N] ").strip().lower() != "y":
         fail("nothing hired.")
+    role_file, role_path, _ = ensure_role(meta["role"], meta["admin"])
 
-    code = register_app(name, staff_permissions(meta["admin"]), f"{name}, an agent of the {ORG} company.")
+    code = register_app(name, staff_permissions(meta["admin"]), f"{name}, an employee of {ORG}.")
     app = convert(code)
     slug, client_id, app_id = app["slug"], app["client_id"], str(app["id"])
     print(f"Created app {slug} (id {app_id}).")
@@ -791,16 +847,15 @@ def cmd_hire(argv):
     run(["gh", "secret", "set", f"AGENT_{key}_PRIVATE_KEY", "--repo", HQ_REPO], input_text=app["pem"])
     print(f"Stored AGENT_{key}_CLIENT_ID, AGENT_{key}_APP_ID and AGENT_{key}_PRIVATE_KEY on {HQ_REPO}.")
 
-    # The candidate file becomes the charter (git mv keeps its history).
-    agent_dir.mkdir(parents=True)
-    charter_path = agent_dir / "charter.md"
-    subprocess.run(["git", "-C", str(BYEORI), "mv", str(source), str(charter_path)], check=True)
-    charter_path.write_text(charter.replace(f"{ORG}-{name}", slug))
-    values = {"name": name, "slug": slug, "KEY": key, "model": meta["model"]}
-    (agent_dir / "journal.md").write_text(render("journal.md", values))
-    workflow.write_text(render("agent-workflow.yml", values))
+    # The candidate file becomes their me.md (git mv keeps its history); the role goes in team.md.
+    folder.mkdir(parents=True)
+    me_path = folder / "me.md"
+    subprocess.run(["git", "-C", str(BYEORI), "mv", str(source), str(me_path)], check=True)
+    me_path.write_text(me.replace(f"{ORG}-{name}", slug))
+    workflow.write_text(render("employee-workflow.yml", {"name": name, "slug": slug, "KEY": key, "model": meta["model"]}))
+    add_to_team(name, slug, meta["role"], role_file)
 
-    meta.update({"status": "hired", "app_slug": slug, "app_id": app_id})
+    meta.update({"status": "hired", "app_slug": slug, "app_id": app_id, "role_slug": role_file})
     close_interview(name, meta, "hired")
     save_roll(record_path, meta)
 
@@ -809,14 +864,66 @@ def cmd_hire(argv):
     webbrowser.open(install_url)
 
     git_commit(ROOT, [record_path], f"chore: hired {name}", not args.no_push)
-    git_commit(BYEORI, [source, agent_dir, workflow], f"feat: hire {name} as {meta['role']}", not args.no_push)
+    git_commit(BYEORI, [source, folder, workflow, TEAM, role_path], f"feat: hire {name} as {meta['role']}",
+               not args.no_push)
     if meta.get("opening"):
         settle_opening(meta["opening"], name, not args.no_push)
     print(
         f"\nSay hello once it's installed:\n"
-        f"  gh workflow run agent-{name}.yml --repo {HQ_REPO} -f prompt=\"Introduce yourself on issue N.\"\n"
+        f"  gh workflow run employee-{name}.yml --repo {HQ_REPO} -f prompt=\"Introduce yourself on issue N.\"\n"
         f"Or mention @{slug} in an issue comment."
     )
+
+
+def cmd_setup_steward(argv):
+    parser = argparse.ArgumentParser(
+        prog="hire setup-steward",
+        description="Once: create geumul-steward, which saves each employee's folder, and protect byeori's main.")
+    parser.parse_args(argv)
+    check_byeori()
+    if subprocess.run(["gh", "variable", "get", "STEWARD_CLIENT_ID", "--repo", HQ_REPO],
+                      capture_output=True).returncode == 0:
+        app_id = int(run(["gh", "variable", "get", "STEWARD_APP_ID", "--repo", HQ_REPO]).strip())
+        print("geumul-steward already exists; checking main's ruleset.")
+    else:
+        code = register_app(STEWARD_APP, STEWARD_PERMISSIONS,
+                            f"Saves each {ORG} employee's own folder in byeori after their runs.")
+        app = convert(code)
+        app_id = app["id"]
+        run(["gh", "variable", "set", "STEWARD_CLIENT_ID", "--repo", HQ_REPO, "--body", app["client_id"]])
+        run(["gh", "variable", "set", "STEWARD_APP_ID", "--repo", HQ_REPO, "--body", str(app_id)])
+        run(["gh", "secret", "set", "STEWARD_PRIVATE_KEY", "--repo", HQ_REPO], input_text=app["pem"])
+        install_url = f"{app['html_url']}/installations/new"
+        print(f"Created {app['slug']} and stored its credentials on {HQ_REPO}.\n"
+              f'Install it on {ORG} with "Only select repositories": byeori. Opening {install_url}')
+        webbrowser.open(install_url)
+
+    existing = json.loads(run(["gh", "api", f"repos/{HQ_REPO}/rulesets"]))
+    if any(r["name"] == "main" for r in existing):
+        print("byeori already has a ruleset named main; left as is.")
+        return
+    ruleset = {
+        "name": "main",
+        "target": "branch",
+        "enforcement": "active",
+        "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+        # Past the rules: the CEO (repository admin, so ./hire can push) and the steward (saves folders).
+        "bypass_actors": [
+            {"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"},
+            {"actor_id": app_id, "actor_type": "Integration", "bypass_mode": "always"},
+        ],
+        "rules": [
+            {"type": "deletion"},
+            {"type": "non_fast_forward"},
+            {"type": "pull_request", "parameters": {
+                "required_approving_review_count": 1, "require_code_owner_review": True,
+                "dismiss_stale_reviews_on_push": True, "require_last_push_approval": False,
+                "required_review_thread_resolution": False}},
+        ],
+    }
+    run(["gh", "api", "-X", "POST", f"repos/{HQ_REPO}/rulesets", "--input", "-"], input_text=json.dumps(ruleset))
+    print("Protected byeori's main: pull requests with the CEO's approval (CODEOWNERS); "
+          "only you and geumul-steward can push.")
 
 
 def cmd_setup_interviews(argv):
@@ -842,7 +949,7 @@ def cmd_setup_interviews(argv):
 def main():
     commands = {"candidates": cmd_candidates, "opening": cmd_opening, "compare": cmd_compare,
                 "close": cmd_close, "interview": cmd_interview, "pass": cmd_pass,
-                "setup-interviews": cmd_setup_interviews}
+                "setup-interviews": cmd_setup_interviews, "setup-steward": cmd_setup_steward}
     argv = sys.argv[1:]
     if argv and argv[0] in commands:
         commands[argv[0]](argv[1:])
