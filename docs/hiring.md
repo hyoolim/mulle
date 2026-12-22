@@ -148,7 +148,7 @@ Options (on `candidates`):
 - `--no-push` (on every command): commit but don't push.
 
 **What they own.** Every employee's app has Administration, Contents, Issues, Pull requests and Workflows
-write, and Actions and Metadata read. Each run makes two keys from it, both acting as that employee, both lasting an hour:
+write, and Metadata read. Each run makes two keys from it, both acting as that employee, both lasting an hour:
 
 - the everyday key: every repo, no administration and no workflows, so nobody can change byeori's workflows
   (their own leash);

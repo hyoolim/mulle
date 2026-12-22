@@ -55,8 +55,8 @@ secrets from steps 3 to 5 first.
    | Pull requests | Read and write | PRs, reviews (required by claude-code-action) |
    | Metadata | Read-only | mandatory, preselected |
 
-   Also **Workflows**: Read and write, and **Actions**: Read-only. Only the admin key uses Workflows, and it
-   never covers byeori (see docs/hiring.md, What they own).
+   Also **Workflows**: Read and write. Only the admin key uses it, and it never covers byeori
+   (see docs/hiring.md, What they own).
    Leave Organization and Account permissions at No access.
 6. **Where can this GitHub App be installed?** → **Only on this account**.
 7. **Create GitHub App**.

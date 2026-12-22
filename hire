@@ -68,9 +68,8 @@ STAFF_PERMISSIONS = {
     "pull_requests": "write",
     # Create repos and run them. byeori's employee.yml keeps this away from byeori itself.
     "administration": "write",
-    # Add workflows to them and read their results; workflows, too, is kept away from byeori.
+    # Add workflows to them; this, too, is kept away from byeori. Results in public repos need no permission.
     "workflows": "write",
-    "actions": "read",
 }
 CANDIDATE_APP = "candidate"  # geumul-candidate: every candidate speaks through it in interviews
 CANDIDATE_PERMISSIONS = {"metadata": "read", "contents": "read", "issues": "write"}
