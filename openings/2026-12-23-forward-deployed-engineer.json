@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-23-forward-deployed-engineer",
+  "role": "forward deployed engineer",
+  "candidates": [
+    "sefa",
+    "ezgi",
+    "pavlo"
+  ],
+  "panel": [
+    "teodor",
+    "marisol"
+  ],
+  "status": "open",
+  "interviews": {
+    "sefa": 14,
+    "ezgi": 15,
+    "pavlo": 16
+  }
+}

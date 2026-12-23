@@ -15,5 +15,13 @@
     "conflict_style": "says no first, thinks about it after",
     "background": "designer who learned to code"
   },
-  "opening": "2026-12-23-forward-deployed-engineer"
+  "opening": "2026-12-23-forward-deployed-engineer",
+  "interview": {
+    "panel": [
+      "teodor",
+      "marisol"
+    ],
+    "issue": 15,
+    "run": 51258986929
+  }
 }

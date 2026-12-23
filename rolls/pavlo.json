@@ -15,5 +15,13 @@
     "conflict_style": "proposes an experiment to settle it",
     "background": "academic, left a PhD halfway"
   },
-  "opening": "2026-12-23-forward-deployed-engineer"
+  "opening": "2026-12-23-forward-deployed-engineer",
+  "interview": {
+    "panel": [
+      "teodor",
+      "marisol"
+    ],
+    "issue": 16,
+    "run": 51258993721
+  }
 }
