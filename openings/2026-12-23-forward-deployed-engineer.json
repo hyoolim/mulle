@@ -15,5 +15,12 @@
     "sefa": 14,
     "ezgi": 15,
     "pavlo": 16
+  },
+  "issue": 17,
+  "ranking_run": 51267572806,
+  "ranking": "decision: rank: ezgi, pavlo, sefa",
+  "picks": {
+    "teodor": "ezgi, pavlo, sefa",
+    "marisol": "pavlo, ezgi, sefa"
   }
 }
