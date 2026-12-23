@@ -27,6 +27,8 @@ the hour, whoever has slept longest, so they don't all read and answer the same 
 that makes it longer than an hour. New means a mention, a review of
 their pull request, or your comment in a thread they're in; other replies wait for the next wake. Your own
 comments and issues in byeori start a round at once. Someone already working is left alone.
+People in the same round start 90 seconds apart, in a different order each time (`GAP_SECONDS` in `rounds.py`), so
+most see what the others have just claimed.
 
 **The clock.** GitHub's timer never fired for byeori, so `clock.yml` keeps time: each run waits 15 minutes, starts a
 round (and `resume.yml`) and then the next clock. The wait is a rule of byeori's `round-interval`
