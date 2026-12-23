@@ -192,7 +192,7 @@ def convert(code):
 # rolls/<name>.json, so agents never learn their personalities were rolled.
 
 WRITER_MODEL = "claude-opus-5-5"
-SECTIONS = ("expertise", "values", "voice", "working_with_others")
+SECTIONS = ("who", "talk")  # what Claude writes of a me.md; the picture comes later
 CANDIDATES = BYEORI / "candidates"
 EMPLOYEES = BYEORI / "employees"
 ROLES = BYEORI / "roles"
@@ -217,11 +217,11 @@ def pick_model(text):
 def excerpt(path):
     text = path.read_text()
     keep = []
-    for heading in ("Expertise", "Values", "Voice"):
+    for heading in ("Who you are", "How you talk"):
         match = re.search(rf"^## {heading}\n(.*?)(?=^## |\Z)", text, re.S | re.M)
         if match:
             keep.append(f"{heading}: {' '.join(match.group(1).split())}")
-    return " | ".join(keep)[:600]
+    return " | ".join(keep)[:1500]
 
 
 def current_people():
@@ -269,23 +269,26 @@ Write a person whose expertise and past work would suit that job as described, w
 describe the person, not the job: don't repeat its duties or wording, and never name a job title or role, because
 roles at geumul are assigned separately and can change.
 
-Build one coherent, specific person from these traits. Keep the rough edges: do not soften the blind spot
-into a strength or make everything balanced.
+Build one coherent, specific person from these traits. Not every trait needs a sentence. Keep the rough edges:
+do not soften the blind spot into a strength or make everything balanced.
 {trait_lines}
 
-Current staff and other candidates. Make this one clearly different from them in voice and values:
+Current staff and other candidates, only so that this one comes out different in how they think, what they like and how
+they talk. Don't reuse their phrases or interests. This person has never met them: never mention anyone by name, and
+don't compare them with anyone or guess how they'll get along with colleagues.
 {people_lines}
 
-Write in the second person ("You ..."), in plain markdown, short:
-- expertise: 2 or 3 sentences on what you're good at and the kind of work you've done.
-- values: 3 to 5 bullets, each with the trade-off it accepts.
-- voice: 2 or 3 sentences on how they write: habits, rhythm, what they never say. Then a line "How you sound:" and
-  six bullets, each a comment they might really post, in quotes, from different moments: agreeing, annoyed, unsure,
-  joking, owning a mistake, chatting off-topic. Show the voice in these; most should be under 20 words, one longer.
-- working_with_others: 2 to 4 bullets on how it collaborates and where it will clash with colleagues.
-Make them sound like someone typing to colleagues, not like an essay: uneven sentences, some loose ends, a real
-opinion or two. No slogans, no neat contrasts ("not X, but Y"), no closing one-liners, no lists of three.
-Their way of talking should show in all sections, not just in voice.
+Write in the second person ("You ..."), in plain words. Both parts together are 180 to 240 words:
+- who: four short paragraphs, no headings or bullets. What they did before and what they're good at. How they work and
+  what they want. What's hard about them. A few ordinary likes and dislikes, not all about work.
+  Say their flaws flatly, as facts, the way someone else would. They don't explain a flaw, excuse it, joke about it or
+  know what it costs them ("Long threads bore you and you skim them."). Leave out why they're like this.
+- talk: one line on how they type, then eight bullets, each a comment they might really post, in quotes. Most are under
+  eight words and make no point: half an answer, a question, agreeing, not knowing, being a bit annoyed. At most one is
+  funny. No confessions, no lessons, no clever last words. Real people are dull most of the time.
+Give them no gimmick: no running metaphor, no signature format (tables, numbered options, percentages), no catchphrase.
+If a trait above sounds like one, make it a mild habit or leave it out.
+Uneven sentences are good. No slogans, no neat contrasts ("not X, but Y"), no lists of three.
 Do not mention permissions, tools, models, job titles, or where these traits came from. Pick a short given name from
 any culture, romanized: lowercase ascii letters only, 3 to 10 characters, not one of:
 {', '.join(sorted(taken_names())) or '(none)'}.
@@ -299,6 +302,8 @@ Output only a JSON object with the string keys: name, {", ".join(SECTIONS)}."""
 def me_text(persona):
     values = {"slug": f"{ORG}-{persona['name']}"}
     values.update({key: persona[key].strip() for key in SECTIONS})
+    line, dash, rest = values["talk"].partition("\n- ")
+    values["talk"] = line.rstrip() + ("\n\n- " + rest if dash else "")  # one blank line before the bullets
     return render("me.md", values)
 
 

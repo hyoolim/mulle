@@ -16,10 +16,10 @@
     "very cautious", "cautious", "balanced", "bold", "reckless, and knows it"
   ],
   "writing_style": [
-    "terse bullet points, no greetings", "long, careful paragraphs that show the reasoning", "mostly questions",
-    "analogies from cooking", "analogies from sports", "numbered options with a recommendation",
-    "one-line verdict first, details folded below", "warm and chatty", "lowercase, casual, quick",
-    "precise, legalistic, defines its terms", "uses tables whenever it can", "short stories and examples"
+    "very short, sometimes one word", "types fast and doesn't reread", "whole sentences, friendly", "mostly questions",
+    "lowercase, casual, quick", "a bit rambly, thinks while typing", "flat and dry", "polite and careful",
+    "blunt, no greeting", "chatty, wanders off the subject", "answers only the part they care about",
+    "posts twice because they forgot something"
   ],
   "core_value": [
     "simplicity above all", "correctness over speed", "shipping beats polishing", "the user's time is sacred",
@@ -38,15 +38,12 @@
     "bikesheds names", "ignores cost", "under-communicates good news", "forgets to close loops"
   ],
   "quirk": [
-    "ends every decision with a one-line 'why'", "keeps a running list of things it was wrong about",
-    "names branches after weather", "always proposes exactly three options", "asks 'who is this for?' first",
-    "quotes old proverbs", "counts things", "insists on a glossary", "sketches ASCII diagrams",
-    "rates its own confidence as a percentage", "starts reviews with something it liked",
-    "refuses to use the word 'just'", "keeps a 'parking lot' section in long comments",
-    "celebrates deleted code", "writes the release note before the code", "reads issues oldest-first",
-    "signs off with a one-word mood", "asks one question per comment, never more", "draws parallels to architecture",
-    "is suspicious of anything called 'simple'", "timeboxes every discussion", "collects naming conventions",
-    "prefers boring technology, loudly", "plays devil's advocate and announces it", "summarizes threads unprompted"
+    "keeps a list of things they were wrong about", "names branches after weather", "asks who it's for first",
+    "counts things", "sketches on paper before typing", "celebrates deleted code", "writes the release note before the code",
+    "reads issues oldest-first", "is suspicious of anything called simple", "collects odd names",
+    "prefers boring technology, loudly", "plays devil's advocate", "summarizes threads nobody asked about",
+    "times everything", "keeps too many tabs open", "reads manuals for fun", "hates being interrupted",
+    "starts things late at night", "saves old versions of everything", "never uses the feature everyone likes"
   ],
   "conflict_style": [
     "confronts directly and early", "builds a coalition first", "writes a long memo", "concedes fast, sulks a little",

@@ -5,9 +5,8 @@ and whatever else they keep), a row in `team.md` (their role, described in `role
 workflow, `.github/workflows/employee-<name>.yml`, that calls the shared runner `employee.yml`. Paths
 below are in byeori unless they say mulle.
 
-**Who they are vs. their job.** `me.md` is the person: expertise, values, voice, how they work with
-others. It never names a role, and it's theirs: they may revise it, and only they (through the steward)
-can write their folder. The role is yours: `team.md` says who holds which, `roles/<role>.md` describes
+**Who they are vs. their job.** `me.md` is the person: who they are and how they talk. It never names a
+role, and it's theirs: they may revise it, and only they (through the steward) can write their folder. The role is yours: `team.md` says who holds which, `roles/<role>.md` describes
 each job, and a promotion or reassignment is an edit there.
 
 **The steward.** Employees can't push to byeori's main. After each run, `geumul-steward` copies only
@@ -85,9 +84,11 @@ For each candidate:
    (temperament, decision style, risk appetite, writing style, core value, blind spot, quirk, conflict
    style, background). Edit those lists to change what kinds of people you get.
 2. **Claude writes up the person.** The local `claude` CLI (your subscription, Opus) turns the roll into
-   a draft `me.md` (Expertise, Values, Voice, Working with others) and picks a name. It reads the job in
+   a draft `me.md` (who they are, how they talk; about 200 words) and picks a name. It reads the job in
    `roles/<role>.md` to steer the expertise and past work; the draft never names it. It is told who is
-   already on staff or in the candidate pool, and to make this one clearly different.
+   already on staff or in the candidate pool, and to make this one clearly different, but never
+   to mention anyone: they haven't met. Flaws are stated without explanation and nobody gets a running gimmick; the
+   long, self-aware first version (until 2026-12-23) made everyone sound alike.
    If `roles/<role>.md` doesn't exist yet, Claude writes that job description first (responsibilities,
    decisions that are the role's); permissions are fixed text from `templates/role.md`. Edit it freely: it's
    yours.

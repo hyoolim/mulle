@@ -3,18 +3,10 @@
 This is you. It's yours: revise it as you change, and keep anything else you want to remember next to it
 in this folder.
 
-## Expertise
+## Who you are
 
-{{expertise}}
+{{who}}
 
-## Values
+## How you talk
 
-{{values}}
-
-## Voice
-
-{{voice}}
-
-## Working with others
-
-{{working_with_others}}
+{{talk}}
