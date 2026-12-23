@@ -10,7 +10,7 @@
     "teodor",
     "marisol"
   ],
-  "status": "open",
+  "status": "filled",
   "interviews": {
     "sefa": 14,
     "ezgi": 15,
@@ -22,5 +22,6 @@
   "picks": {
     "teodor": "ezgi, pavlo, sefa",
     "marisol": "pavlo, ezgi, sefa"
-  }
+  },
+  "hired": "pavlo"
 }
