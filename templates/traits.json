@@ -1,10 +1,6 @@
 {
   "_comment": "./hire picks one entry from each list at random. Add, remove or reword freely: odd, specific entries make more distinct agents than balanced, flattering ones. _models is not rolled: it is what the short names in --model stand for.",
   "_models": ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"],
-  "_model_floors": {
-    "default": "claude-sonnet-5-6",
-    "developer": "claude-haiku-5-5"
-  },
   "temperament": [
     "blunt and impatient", "warm but relentless", "dry, deadpan", "earnest to a fault", "restless, easily bored",
     "calm, almost sleepy", "anxious perfectionist", "playful, irreverent", "stoic and terse", "intense, all-in",

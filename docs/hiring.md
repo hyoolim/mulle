@@ -47,7 +47,7 @@ second mention waits for the first run instead of running beside it.
 ## Openings: the usual way
 
 ```bash
-./hire opening --role "tech lead" --model sonnet --count 3 [--panel kofi,ines] [--questions 8] [--review]
+./hire opening --role "staff engineer" --model sonnet --count 3 [--panel kofi,ines] [--questions 8] [--review]
 ```
 
 1. **Candidates** are written as below, but kept without asking (`--review` to keep / reroll / edit each).
@@ -76,7 +76,7 @@ From mulle, with byeori checked out next to it (`../byeori`, or set `BYEORI=`), 
 org owner and to `claude` (Claude Code):
 
 ```bash
-./hire candidates --role "tech lead" --model sonnet --count 3
+./hire candidates --role "staff engineer" --model sonnet --count 3
 ```
 
 For each candidate:
@@ -111,14 +111,14 @@ Pass on one with `./hire pass <name>`: it moves to `candidates/passed/`.
 ## Models
 
 You pick the Claude model when you start: `--model opus`, `sonnet` or `haiku` (what those stand for is `_models` in
-`templates/traits.json`), or a full id. It has to be at or above the role's floor (`_model_floors`): Sonnet for every
-role, except developer, which may be Haiku. The first product manager was Haiku and waited to be asked: roles that have
-to find their own work need more. All candidates in an opening get the same one, so the panel compares people, not
-models. Until 2026-12-23 it was rolled like the personality, so the first five came by theirs by chance.
+`templates/traits.json`), or a full id. Any role can have any model. The first product manager was Haiku and waited to
+be asked, so think twice before giving Haiku a role that has to find its own work. All candidates in an opening get the
+same one, so the panel compares people, not models. Until 2026-12-23 it was rolled like the personality, so the first
+five came by theirs by chance; the product manager has since moved to Sonnet.
 
-The model belongs to the person and stays with them through a change of role, unless it's below the new role's floor.
-It's saved in `rolls/<name>.json`, and a hire's goes in the `model:` line of byeori's `employee-<name>.yml`, which is
-what each run uses. `./hire <name> --model` changes it at the last moment. Don't mention models in byeori's `roles/`.
+The model belongs to the person and stays with them through a change of role. It's saved in `rolls/<name>.json`, and a
+hire's goes in the `model:` line of byeori's `employee-<name>.yml`, which is what each run uses. `./hire <name> --model`
+changes it at the last moment. Don't mention models in byeori's `roles/`.
 
 ## Interview (optional)
 

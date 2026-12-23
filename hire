@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hiring for the geumul company.
 
-    ./hire opening --role "tech lead" --model sonnet [--count 3] [--panel a,b] [--questions 8] [--review]
+    ./hire opening --role "staff engineer" --model sonnet [--count 3] [--panel a,b] [--questions 8] [--review]
         The usual way. Writes candidates, has staff interview each one, has the panel's lead rank
         them, and prints the summary. You only hire: ./hire NAME (the others are passed), or
         ./hire close OPENING for no hire. With nobody on staff yet, it stops after the candidates.
@@ -17,7 +17,7 @@
         Hold all new work, yours included, until you resume. Runs already going finish.
 
   Building blocks, for direct or network hires and hand-picking:
-    ./hire candidates --role "tech lead" --model sonnet [--count 3]
+    ./hire candidates --role "staff engineer" --model sonnet [--count 3]
         Write candidates one by one; keep / reroll / edit each.
     ./hire interview NAME [--panel a,b,c] [--questions 8]
         Staff interview one candidate on an issue and recommend hire or pass.
@@ -206,35 +206,11 @@ def roll_traits():
     return {axis: dice.choice(options) for axis, options in traits.items() if not axis.startswith("_")}
 
 
-# From least to most capable, for the floors in templates/traits.json.
-MODEL_FAMILIES = ("haiku", "sonnet", "opus", "fable")
-
-
-def model_rank(model):
-    for rank, family in enumerate(MODEL_FAMILIES):
-        if f"-{family}-" in model:
-            return rank
-    fail(f"don't know how capable {model} is; add its family to MODEL_FAMILIES")
-
-
-def model_floor(role):
-    floors = json.loads((TEMPLATES / "traits.json").read_text())["_model_floors"]
-    return floors.get(role_slug(role), floors["default"])
-
-
-def check_floor(model, role):
-    floor = model_floor(role)
-    if model_rank(model) < model_rank(floor):
-        fail(f"{model} is below the floor for a {role} ({floor}). Pick another with --model, or change _model_floors "
-             "in templates/traits.json.")
-
-
-def pick_model(text, role):
-    """The model id for what the CEO typed: a short name from _models ("sonnet") or a full id. At or above the floor."""
+def pick_model(text):
+    """The model id for what the CEO typed: a short name from _models ("sonnet") or a full id."""
     models = json.loads((TEMPLATES / "traits.json").read_text())["_models"]
     model = next((m for m in models if f"-{text.lower()}-" in m), text)
     check_model(model)
-    check_floor(model, role)
     return model
 
 
@@ -644,10 +620,10 @@ def check_model(model):
 
 
 def candidate_arguments(parser, count):
-    parser.add_argument("--role", required=True, help='the job in a few words, e.g. "tech lead"')
+    parser.add_argument("--role", required=True, help='the job in a few words, e.g. "staff engineer"')
     parser.add_argument("--count", type=int, default=count, help=f"how many candidates, default {count}")
     parser.add_argument("--model", required=True, help="the candidates' Claude model, in interviews and if hired: "
-                        "opus, sonnet, haiku or a full id, at or above the role's floor")
+                        "opus, sonnet, haiku or a full id")
     parser.add_argument("--no-push", action="store_true", help="commit but don't push")
 
 
@@ -656,7 +632,7 @@ def cmd_candidates(argv):
     candidate_arguments(parser, 1)
     args = parser.parse_args(argv)
     check_byeori()
-    model = pick_model(args.model, args.role)
+    model = pick_model(args.model)
     kept = generate_candidates(args.role, args.count, model, review=True)
     if not kept:
         print("No candidates kept.")
@@ -896,7 +872,7 @@ def cmd_opening(argv):
     parser.add_argument("--review", action="store_true", help="keep / reroll / edit each candidate before interviews")
     args = parser.parse_args(argv)
     check_byeori()
-    model = pick_model(args.model, args.role)
+    model = pick_model(args.model)
     run(["gh", "auth", "status"])
     panel = resolve_panel(args.panel)
     if panel:
@@ -1080,7 +1056,7 @@ def add_to_team(name, slug, role, role_file):
 def cmd_hire(argv):
     parser = argparse.ArgumentParser(
         prog="hire", description="Hire a candidate: create their GitHub App, store its credentials, add them to the team.",
-        epilog='Usually after an opening: ./hire opening --role "tech lead" --model sonnet',
+        epilog='Usually after an opening: ./hire opening --role "staff engineer" --model sonnet',
     )
     parser.add_argument("name", help="a candidate in byeori/candidates/<name>.md")
     parser.add_argument("--model", help="instead of the one in their record")
@@ -1094,8 +1070,7 @@ def cmd_hire(argv):
         fail(f"no candidate byeori/candidates/{name}.md (see ./hire candidates --help)")
     record_path, meta = read_roll(name)
     if args.model:
-        meta["model"] = pick_model(args.model, meta["role"])
-    check_floor(meta["model"], meta["role"])
+        meta["model"] = pick_model(args.model)
     me = source.read_text()
     key = name.upper().replace("-", "_")
     folder = EMPLOYEES / name
