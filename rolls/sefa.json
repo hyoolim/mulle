@@ -3,7 +3,7 @@
   "role": "forward deployed engineer",
   "role_slug": "forward-deployed-engineer",
   "model": "claude-sonnet-5-6",
-  "status": "candidate",
+  "status": "passed",
   "traits": {
     "temperament": "stoic and terse",
     "decision_style": "seeks consensus, hates overruling anyone",
@@ -22,6 +22,9 @@
       "marisol"
     ],
     "issue": 14,
-    "run": 51258979805
-  }
+    "run": 51258979805,
+    "recommendation": null,
+    "ranking": "decision: rank: ezgi, pavlo, sefa"
+  },
+  "path": "interview"
 }
