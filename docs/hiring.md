@@ -219,8 +219,8 @@ expires after 1). What limits the company is your subscription's usage, which in
 - Before waking anyone, and before each task, `.github/scripts/usage.py` makes a tiny Claude call to read it.
   Over the lines (byeori variables `USAGE_LINE_5H` and `USAGE_LINE_WEEK`), nobody is woken; the next round tries again.
   Tasks you start and interviews are held instead: they show as failed, with a "Held" error saying why.
-- Both lines have been at 100% since 2026-12-23, so the company may use everything, your own share included. Whoever is
-  working when a limit is reached is cut off, and what they hadn't pushed or saved is lost.
+- Both lines have been at 95% since 2026-12-23. The rest is for whoever is already working to finish: someone who reaches
+  the limit itself is cut off, and what they hadn't pushed or saved is lost.
 - `.github/workflows/resume.yml` restarts held tasks about every 15 minutes, oldest first, once usage is back
   under both lines. A task that fails while usage is over a line is restarted too, from the beginning. An
   ordinary wake that fails isn't; the employee wakes again an hour later.
