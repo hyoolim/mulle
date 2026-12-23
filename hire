@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hiring for the geumul company.
 
-    ./hire opening --role "tech lead" [--count 3] [--panel a,b] [--questions 8] [--review] [--model M]
+    ./hire opening --role "tech lead" --model sonnet [--count 3] [--panel a,b] [--questions 8] [--review]
         The usual way. Writes candidates, has staff interview each one, has the panel's lead rank
         them, and prints the summary. You only hire: ./hire NAME (the others are passed), or
         ./hire close OPENING for no hire. With nobody on staff yet, it stops after the candidates.
@@ -17,7 +17,7 @@
         Hold all new work, yours included, until you resume. Runs already going finish.
 
   Building blocks, for direct or network hires and hand-picking:
-    ./hire candidates --role "tech lead" [--count 3] [--model M]
+    ./hire candidates --role "tech lead" --model sonnet [--count 3]
         Write candidates one by one; keep / reroll / edit each.
     ./hire interview NAME [--panel a,b,c] [--questions 8]
         Staff interview one candidate on an issue and recommend hire or pass.
@@ -229,12 +229,12 @@ def check_floor(model, role):
              "in templates/traits.json.")
 
 
-def roll_model(role):
-    """Which Claude model they are, rolled like the traits, from the ones their role's floor allows."""
-    floor = model_rank(model_floor(role))
+def pick_model(text, role):
+    """The model id for what the CEO typed: a short name from _models ("sonnet") or a full id. At or above the floor."""
     models = json.loads((TEMPLATES / "traits.json").read_text())["_models"]
-    model = random.SystemRandom().choice([m for m in models if model_rank(m) >= floor])
+    model = next((m for m in models if f"-{text.lower()}-" in m), text)
     check_model(model)
+    check_floor(model, role)
     return model
 
 
@@ -270,6 +270,12 @@ def valid_name(name):
     return bool(re.fullmatch(r"[a-z][a-z0-9-]{0,19}", name or ""))
 
 
+def job_text(role):
+    """What the role's file says the job is, without its title, owner and permissions."""
+    text = (ROLES / f"{role_slug(role)}.md").read_text()
+    return re.sub(r"\A.*?(?=^## )|^## Permissions\n.*?(?=^## |\Z)", "", text, flags=re.S | re.M).strip()
+
+
 def write_persona(role, traits, people):
     """Ask the local Claude Code CLI (the CEO's subscription) to turn a role and a roll into a person."""
     trait_lines = "\n".join(f"- {axis.replace('_', ' ')}: {value}" for axis, value in traits.items())
@@ -279,9 +285,13 @@ entirely by AI employees who work through GitHub issues and pull requests. A hum
 and hires; employees settle disagreements among themselves. If hired, this becomes the employee's me.md, their identity, which they read
 at the start of every run and may revise as they grow.
 
-The opening is for: {role}
-Write a person whose expertise would suit that job, but describe the person, not the job: never name a job
-title or role, because roles at geumul are assigned separately and can change.
+The opening is for: {role}. The job:
+<job>
+{job_text(role)}
+</job>
+Write a person whose expertise and past work would suit that job as described, whatever its title usually means. But
+describe the person, not the job: don't repeat its duties or wording, and never name a job title or role, because
+roles at geumul are assigned separately and can change.
 
 Build one coherent, specific person from these traits. Keep the rough edges: do not soften the blind spot
 into a strength or make everything balanced.
@@ -570,7 +580,7 @@ def check_byeori():
 def generate_candidates(role, count, model, review, opening=None):
     """Roll and write up candidates until `count` are kept: [(candidate path, roll path)].
 
-    Without a model, each one's is rolled and not shown, so it can't sway the CEO.
+    They all get the model the CEO picked, so that an opening compares people, not models.
     With review the CEO keeps, rerolls or edits each one; without, every valid one is kept.
     """
     CANDIDATES.mkdir(exist_ok=True)
@@ -609,7 +619,7 @@ def generate_candidates(role, count, model, review, opening=None):
         path.write_text(with_picture(text, picture[0]) if picture else text)
         if picture:
             path.with_suffix(".svg").write_text(picture[1])
-        record = {"name": name, "role": role, "role_slug": role_slug(role), "model": model or roll_model(role),
+        record = {"name": name, "role": role, "role_slug": role_slug(role), "model": model,
                   "status": "candidate", "traits": traits}
         if opening:
             record["opening"] = opening
@@ -636,7 +646,8 @@ def check_model(model):
 def candidate_arguments(parser, count):
     parser.add_argument("--role", required=True, help='the job in a few words, e.g. "tech lead"')
     parser.add_argument("--count", type=int, default=count, help=f"how many candidates, default {count}")
-    parser.add_argument("--model", help="the agent's model if hired; default: rolled, and shown once you hire or pass")
+    parser.add_argument("--model", required=True, help="the candidates' Claude model, in interviews and if hired: "
+                        "opus, sonnet, haiku or a full id, at or above the role's floor")
     parser.add_argument("--no-push", action="store_true", help="commit but don't push")
 
 
@@ -645,10 +656,8 @@ def cmd_candidates(argv):
     candidate_arguments(parser, 1)
     args = parser.parse_args(argv)
     check_byeori()
-    if args.model:
-        check_model(args.model)
-        check_floor(args.model, args.role)
-    kept = generate_candidates(args.role, args.count, args.model, review=True)
+    model = pick_model(args.model, args.role)
+    kept = generate_candidates(args.role, args.count, model, review=True)
     if not kept:
         print("No candidates kept.")
         return
@@ -887,9 +896,7 @@ def cmd_opening(argv):
     parser.add_argument("--review", action="store_true", help="keep / reroll / edit each candidate before interviews")
     args = parser.parse_args(argv)
     check_byeori()
-    if args.model:
-        check_model(args.model)
-        check_floor(args.model, args.role)
+    model = pick_model(args.model, args.role)
     run(["gh", "auth", "status"])
     panel = resolve_panel(args.panel)
     if panel:
@@ -898,8 +905,7 @@ def cmd_opening(argv):
             fail("interviews read candidates from GitHub, so an opening with a panel can't use --no-push")
     OPENINGS.mkdir(exist_ok=True)
     opening_id = new_opening_id(args.role)
-    kept = generate_candidates(args.role, args.count, args.model, args.review,
-                               opening=opening_id)
+    kept = generate_candidates(args.role, args.count, model, args.review, opening=opening_id)
     if not kept:
         print("No candidates kept; no opening.")
         return
@@ -1074,7 +1080,7 @@ def add_to_team(name, slug, role, role_file):
 def cmd_hire(argv):
     parser = argparse.ArgumentParser(
         prog="hire", description="Hire a candidate: create their GitHub App, store its credentials, add them to the team.",
-        epilog='Usually after an opening: ./hire opening --role "tech lead"',
+        epilog='Usually after an opening: ./hire opening --role "tech lead" --model sonnet',
     )
     parser.add_argument("name", help="a candidate in byeori/candidates/<name>.md")
     parser.add_argument("--model", help="instead of the one in their record")
@@ -1088,8 +1094,7 @@ def cmd_hire(argv):
         fail(f"no candidate byeori/candidates/{name}.md (see ./hire candidates --help)")
     record_path, meta = read_roll(name)
     if args.model:
-        check_model(args.model)
-        meta["model"] = args.model
+        meta["model"] = pick_model(args.model, meta["role"])
     check_floor(meta["model"], meta["role"])
     me = source.read_text()
     key = name.upper().replace("-", "_")

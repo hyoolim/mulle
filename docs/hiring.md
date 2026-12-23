@@ -47,7 +47,7 @@ second mention waits for the first run instead of running beside it.
 ## Openings: the usual way
 
 ```bash
-./hire opening --role "tech lead" --count 3 [--panel kofi,ines] [--questions 8] [--review] [--model M]
+./hire opening --role "tech lead" --model sonnet --count 3 [--panel kofi,ines] [--questions 8] [--review]
 ```
 
 1. **Candidates** are written as below, but kept without asking (`--review` to keep / reroll / edit each).
@@ -76,7 +76,7 @@ From mulle, with byeori checked out next to it (`../byeori`, or set `BYEORI=`), 
 org owner and to `claude` (Claude Code):
 
 ```bash
-./hire candidates --role "tech lead" --count 3
+./hire candidates --role "tech lead" --model sonnet --count 3
 ```
 
 For each candidate:
@@ -85,9 +85,9 @@ For each candidate:
    (temperament, decision style, risk appetite, writing style, core value, blind spot, quirk, conflict
    style, background). Edit those lists to change what kinds of people you get.
 2. **Claude writes up the person.** The local `claude` CLI (your subscription, Opus) turns the roll into
-   a draft `me.md` (Expertise, Values, Voice, Working with others) and picks a name. The role only steers
-   the expertise; the draft never names it. It is told who is already on staff or in the candidate pool,
-   and to make this one clearly different.
+   a draft `me.md` (Expertise, Values, Voice, Working with others) and picks a name. It reads the job in
+   `roles/<role>.md` to steer the expertise and past work; the draft never names it. It is told who is
+   already on staff or in the candidate pool, and to make this one clearly different.
    If `roles/<role>.md` doesn't exist yet, Claude writes that job description first (responsibilities,
    decisions that are the role's); permissions are fixed text from `templates/role.md`. Edit it freely: it's
    yours.
@@ -110,14 +110,15 @@ Pass on one with `./hire pass <name>`: it moves to `candidates/passed/`.
 
 ## Models
 
-Each candidate's Claude model is rolled too, with equal odds (`_models` in `templates/traits.json`; repeat one to
-make it likelier), from the ones at or above their role's floor (`_model_floors`): Sonnet for every role, except
-developer, which may be Haiku. The first product manager was Haiku and waited to be asked: roles that have to find
-their own work need more. The model belongs to the person and stays with them through a change of role, unless it's
-below the new role's floor. `./hire` doesn't show it until you've hired or passed, so that it can't sway
-you. It's saved in `rolls/<name>.json`, and a hire's goes in the `model:` line of byeori's `employee-<name>.yml`, which
-is what each run uses. Both are readable if you want to peek, and an interview's inputs name it on GitHub.
-`--model` picks one instead, though not below the floor. Don't mention models in byeori's `roles/`.
+You pick the Claude model when you start: `--model opus`, `sonnet` or `haiku` (what those stand for is `_models` in
+`templates/traits.json`), or a full id. It has to be at or above the role's floor (`_model_floors`): Sonnet for every
+role, except developer, which may be Haiku. The first product manager was Haiku and waited to be asked: roles that have
+to find their own work need more. All candidates in an opening get the same one, so the panel compares people, not
+models. Until 2026-12-23 it was rolled like the personality, so the first five came by theirs by chance.
+
+The model belongs to the person and stays with them through a change of role, unless it's below the new role's floor.
+It's saved in `rolls/<name>.json`, and a hire's goes in the `model:` line of byeori's `employee-<name>.yml`, which is
+what each run uses. `./hire <name> --model` changes it at the last moment. Don't mention models in byeori's `roles/`.
 
 ## Interview (optional)
 
@@ -171,7 +172,7 @@ on any candidate, interviewed or not.
 
 Options (on `candidates`):
 - `--count`: how many candidates to keep, default 1.
-- `--model`: the employee's Claude model if hired. Without it, one is rolled: see Models. Also works on
+- `--model` (required): the candidates' Claude model, see Models. Also works on
   `./hire <name>`.
 - `--no-push` (on every command): commit but don't push.
 

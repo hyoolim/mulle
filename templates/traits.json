@@ -1,5 +1,5 @@
 {
-  "_comment": "./hire picks one entry from each list at random. Add, remove or reword freely: odd, specific entries make more distinct agents than balanced, flattering ones. _models is rolled the same way but kept out of the write-up; repeat one to make it likelier.",
+  "_comment": "./hire picks one entry from each list at random. Add, remove or reword freely: odd, specific entries make more distinct agents than balanced, flattering ones. _models is not rolled: it is what the short names in --model stand for.",
   "_models": ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"],
   "_model_floors": {
     "default": "claude-sonnet-5-6",
